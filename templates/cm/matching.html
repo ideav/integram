@@ -1,0 +1,73 @@
+<link rel="stylesheet" href="/download/{_global_.z}/css/cm-match.css?{_global_.version}.2">
+
+<div id="cm-match-app"
+     class="cm-match"
+     data-db="{_global_.z}"
+     data-sku-table="2032189"
+     data-match-report="Сопоставление">
+    <section class="cm-match-search-panel" aria-label="Поиск SKU для строки RFP">
+        <form id="cm-match-search-form" class="cm-match-search-form">
+            <div class="cm-match-search-head">
+                <div>
+                    <h1>Подбор из каталога поставщика</h1>
+                    <p>Поиск по первым трем полям таблицы RFP</p>
+                </div>
+                <div class="cm-match-actions">
+                    <button id="cm-match-reset" class="cm-match-btn cm-match-btn-secondary" type="button" title="Очистить">
+                        <i class="pi pi-times"></i>
+                        <span>Очистить</span>
+                    </button>
+                    <button class="cm-match-btn cm-match-btn-primary" type="submit" title="Найти">
+                        <i class="pi pi-search"></i>
+                        <span>Найти</span>
+                    </button>
+                </div>
+            </div>
+            <div id="cm-match-fields" class="cm-match-fields">
+                <div class="cm-match-loading">
+                    <span class="cm-match-spinner"></span>
+                    <span>Загрузка полей каталога...</span>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <div class="cm-match-grid">
+        <section class="cm-match-pane" aria-labelledby="cm-match-sku-title">
+            <div class="cm-match-pane-head">
+                <div>
+                    <h2 id="cm-match-sku-title">Найденные RFP</h2>
+                    <span id="cm-match-sku-summary" class="cm-match-summary">До 20 записей</span>
+                </div>
+            </div>
+            <div id="cm-match-sku-results" class="cm-match-table-wrap">
+                <div class="cm-match-empty">Введите данные строки RFP и нажмите «Найти».</div>
+            </div>
+        </section>
+
+        <section class="cm-match-pane" aria-labelledby="cm-match-report-title">
+            <div class="cm-match-pane-head">
+                <div>
+                    <h2 id="cm-match-report-title">Результаты сопоставления</h2>
+                    <span id="cm-match-report-summary" class="cm-match-summary">Выберите RFP из списка</span>
+                </div>
+            </div>
+            <div class="cm-match-reviewbar" aria-label="Проверка спорных пар">
+                <button id="cm-match-llm-refine" class="cm-match-btn cm-match-btn-secondary" type="button" disabled>
+                    <i class="pi pi-sparkles"></i><span>Доуточнить серую зону</span>
+                </button>
+                <span id="cm-match-review-status" role="status" aria-live="polite">Выберите строку RFP.</span>
+            </div>
+            <div id="cm-match-report-results" class="cm-match-table-wrap">
+                <div class="cm-match-empty">Выберите строку RFP слева, чтобы подобрать сопоставление.</div>
+            </div>
+            <details id="cm-match-history" class="cm-match-history">
+                <summary>История решений по этой позиции</summary>
+                <div id="cm-match-history-list">Решений пока нет.</div>
+            </details>
+        </section>
+    </div>
+</div>
+
+<script src="/download/{_global_.z}/js/cm-match.js?{_global_.version}.2" defer></script>
+<script src="/download/{_global_.z}/js/cm-review.js?{_global_.version}.1" defer></script>

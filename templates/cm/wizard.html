@@ -1,0 +1,117 @@
+<link rel="stylesheet" href="/download/{_global_.z}/css/cm-wizard.css?{_global_.version}.2">
+<link rel="stylesheet" href="/css/integram-table.css?{_global_.version}.5">
+
+<div id="cm-wizard-app" class="cm-wizard" data-db="{_global_.z}">
+    <header class="cm-wizard-head">
+        <div>
+            <span class="cm-wizard-kicker">Первое разворачивание</span>
+            <h1>Настройте сопоставление на данных клиента</h1>
+            <p>Два файла, проверка предложений и один сохраняемый профиль. Запросы Интеграма редактировать не нужно.</p>
+        </div>
+        <span id="cm-wizard-timer" class="cm-wizard-timer" aria-label="Время настройки">00:00</span>
+    </header>
+
+    <nav aria-label="Шаги настройки">
+        <ol id="cm-wizard-steps" class="cm-wizard-steps">
+            <li data-step-marker="1" aria-current="step"><b>1</b><span>Файлы</span></li>
+            <li data-step-marker="2"><b>2</b><span>Колонки</span></li>
+            <li data-step-marker="3"><b>3</b><span>Правила</span></li>
+            <li data-step-marker="4"><b>4</b><span>Проверка</span></li>
+        </ol>
+    </nav>
+
+    <div id="cm-wizard-status" class="cm-wizard-status" role="status" aria-live="polite"></div>
+
+    <main class="cm-wizard-stage">
+        <section class="cm-wizard-step" data-step="1" aria-labelledby="cm-wizard-step-1-title">
+            <div class="cm-wizard-step-copy">
+                <span>Шаг 1 из 4</span>
+                <h2 id="cm-wizard-step-1-title">Выберите оба каталога</h2>
+                <p>Файлы разбираются в браузере и не отправляются наружу. Для каждого файла можно выбрать нужный лист.</p>
+            </div>
+            <div class="cm-wizard-files">
+                <article class="cm-wizard-file" data-file-side="rfp">
+                    <label for="cm-wizard-rfp-file">Каталог клиента (RFP)</label>
+                    <input id="cm-wizard-rfp-file" type="file" accept=".xlsx,.xls,.csv">
+                    <label class="cm-wizard-sheet" for="cm-wizard-rfp-sheet">Лист</label>
+                    <select id="cm-wizard-rfp-sheet" disabled></select>
+                    <label class="cm-wizard-sheet" for="cm-wizard-rfp-header-row">Строка заголовка</label>
+                    <input id="cm-wizard-rfp-header-row" type="number" min="1" step="1" disabled>
+                    <div id="cm-wizard-rfp-summary" class="cm-wizard-file-summary">Файл не выбран</div>
+                </article>
+                <article class="cm-wizard-file" data-file-side="sku">
+                    <label for="cm-wizard-sku-file">Ваш каталог (SKU)</label>
+                    <input id="cm-wizard-sku-file" type="file" accept=".xlsx,.xls,.csv">
+                    <label class="cm-wizard-sheet" for="cm-wizard-sku-sheet">Лист</label>
+                    <select id="cm-wizard-sku-sheet" disabled></select>
+                    <label class="cm-wizard-sheet" for="cm-wizard-sku-header-row">Строка заголовка</label>
+                    <input id="cm-wizard-sku-header-row" type="number" min="1" step="1" disabled>
+                    <div id="cm-wizard-sku-summary" class="cm-wizard-file-summary">Файл не выбран</div>
+                </article>
+            </div>
+        </section>
+
+        <section class="cm-wizard-step" data-step="2" hidden aria-labelledby="cm-wizard-step-2-title">
+            <div class="cm-wizard-step-copy">
+                <span>Шаг 2 из 4</span>
+                <h2 id="cm-wizard-step-2-title">Проверьте сопоставление колонок</h2>
+                <p>Мастер использует названия колонок и примеры значений. Пустое поле означает, что роль не используется.</p>
+            </div>
+            <div class="cm-wizard-mapping-head" aria-hidden="true"><span>Роль</span><span>RFP</span><span>SKU</span></div>
+            <div id="cm-wizard-mapping" class="cm-wizard-mapping"></div>
+            <details class="cm-wizard-preview">
+                <summary>Посмотреть первые строки</summary>
+                <div id="cm-wizard-preview-table" class="cm-wizard-preview-table"></div>
+            </details>
+        </section>
+
+        <section class="cm-wizard-step" data-step="3" hidden aria-labelledby="cm-wizard-step-3-title">
+            <div class="cm-wizard-step-copy">
+                <span>Шаг 3 из 4</span>
+                <h2 id="cm-wizard-step-3-title">Настройте правила категории</h2>
+                <p>Обязательный атрибут отбрасывает пару при явном расхождении. Вес только повышает оценку подтверждённого совпадения.</p>
+            </div>
+            <div class="cm-wizard-rule-top">
+                <label><span>Категория</span><input id="cm-wizard-category" type="text" placeholder="Например, метизы"></label>
+                <label><span>Стартовый пресет</span><select id="cm-wizard-preset"><option value="">Без пресета</option></select></label>
+                <label><span>Вес точного артикула</span><input id="cm-wizard-tma-weight" type="number" min="0" max="1" step="0.05" value="0.5"></label>
+            </div>
+            <div id="cm-wizard-rules" class="cm-wizard-rules"></div>
+        </section>
+
+        <section class="cm-wizard-step" data-step="4" hidden aria-labelledby="cm-wizard-step-4-title">
+            <div class="cm-wizard-step-copy">
+                <span>Шаг 4 из 4</span>
+                <h2 id="cm-wizard-step-4-title">Проверьте и сохраните профиль</h2>
+                <p>Сохранится конфиг сопоставления и профиль исходных файлов. После этого можно запускать загрузку и первый массовый прогон.</p>
+            </div>
+            <div id="cm-wizard-review" class="cm-wizard-review"></div>
+            <div id="cm-wizard-saved-mapping" class="cm-wizard-saved-mapping" hidden>
+                <h3>Сохранённая карта загрузки</h3>
+                <p>Это платформенная таблица профиля. Её можно фильтровать, сортировать и проверять после повторного открытия мастера.</p>
+                <div data-integram-table
+                     data-api-url="/{_global_.z}/metadata/Профиль%20загрузки"
+                     data-page-size="30"
+                     data-cookie-prefix="cm-wizard-mapping"
+                     data-title=""
+                     data-instance-name="cmWizardMappingTable"></div>
+            </div>
+            <label class="cm-wizard-confirm">
+                <input id="cm-wizard-confirm" type="checkbox">
+                <span>Я проверил колонки и обязательные атрибуты</span>
+            </label>
+        </section>
+    </main>
+
+    <footer class="cm-wizard-actions">
+        <button id="cm-wizard-back" class="cm-wizard-btn cm-wizard-btn-secondary" type="button" hidden>Назад</button>
+        <span id="cm-wizard-action-hint">Выберите два файла, чтобы продолжить.</span>
+        <button id="cm-wizard-next" class="cm-wizard-btn cm-wizard-btn-primary" type="button" disabled>Далее</button>
+        <button id="cm-wizard-save" class="cm-wizard-btn cm-wizard-btn-primary" type="button" hidden disabled>Сохранить профиль</button>
+    </footer>
+</div>
+
+<script src="/js/xlsx0.18.5.full.min.js?{_global_.version}" defer></script>
+<script src="/js/integram-table.js?{_global_.version}.10" defer></script>
+<script src="/download/{_global_.z}/js/cm-presets.js?{_global_.version}.1" defer></script>
+<script src="/download/{_global_.z}/js/cm-wizard.js?{_global_.version}.2" defer></script>

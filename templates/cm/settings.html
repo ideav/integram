@@ -1,0 +1,77 @@
+<link rel="stylesheet" href="/download/{_global_.z}/css/cm-settings.css?{_global_.version}.1">
+
+<div id="cm-matching-settings-app"
+     class="cm-settings"
+     data-db="{_global_.z}">
+    <section class="cm-settings-panel">
+        <div class="cm-settings-head">
+            <div>
+                <h1>Настройки сопоставления</h1>
+                <p id="cm-settings-hint">Параметры категории номенклатуры: обязательные атрибуты и вес точного совпадения артикула. Меняются здесь — без правки запросов.</p>
+            </div>
+        </div>
+
+        <form id="cm-settings-form" class="cm-settings-form">
+            <div class="cm-settings-grid">
+                <label>
+                    <span>Категория номенклатуры</span>
+                    <input id="cm-settings-category" class="cm-settings-input" type="text"
+                           placeholder="Например, метизы" autocomplete="off">
+                </label>
+                <label>
+                    <span>Стартовый пресет</span>
+                    <select id="cm-settings-preset" class="cm-settings-input">
+                        <option value="">Без пресета</option>
+                    </select>
+                </label>
+            </div>
+
+            <label class="cm-settings-weight" title="Доля вклада точного совпадения артикула (ТММ) в «Точность подбора»; остальное — текстовое совпадение токенов">
+                <span>Вес точного совпадения артикула (0…1)</span>
+                <input id="cm-settings-tma-weight" class="cm-settings-input" type="number"
+                       min="0" max="1" step="0.05" value="0.5" autocomplete="off">
+            </label>
+
+            <label class="cm-settings-weight" title="Ниже этой «Точности подбора» массовый подбор не ставит «Наш артикул»: строка получает «нет совпадений», найденные SKU остаются в «Кандидатах». 0 — без порога">
+                <span>Минимальная точность автоподбора, %</span>
+                <input id="cm-settings-min-accuracy" class="cm-settings-input" type="number"
+                       min="0" max="100" step="1" value="5" autocomplete="off">
+            </label>
+
+            <fieldset class="cm-settings-attrs">
+                <legend>Обязательные атрибуты</legend>
+                <p class="cm-settings-note">Кандидат отбрасывается, если ОБЕ стороны заданы и различаются. Ключи — имена колонок отчёта mass_match (например «Бренд RFP» и «Бренд SKU»).</p>
+                <div id="cm-settings-attrs-list"></div>
+                <button id="cm-settings-add-attr" class="cm-settings-btn cm-settings-btn-secondary" type="button">+ Атрибут</button>
+            </fieldset>
+
+            <fieldset class="cm-settings-attrs">
+                <legend>Мягкие веса атрибутов</legend>
+                <p class="cm-settings-note">Совпавший атрибут повышает оценку, но не отбрасывает пару. Вес задаётся долей от 0 до 1.</p>
+                <div id="cm-settings-weights-list"></div>
+                <button id="cm-settings-add-weight" class="cm-settings-btn cm-settings-btn-secondary" type="button">+ Вес атрибута</button>
+            </fieldset>
+
+            <fieldset class="cm-settings-attrs">
+                <legend>ИИ-доуточнение серой зоны</legend>
+                <label class="cm-settings-check">
+                    <input id="cm-settings-llm-enabled" type="checkbox">
+                    <span>Разрешить отправку спорного шорт-листа в ИИ-слой платформы</span>
+                </label>
+                <div class="cm-settings-grid cm-settings-grid-compact">
+                    <label><span>От, %</span><input id="cm-settings-llm-min" class="cm-settings-input" type="number" min="0" max="100" value="45"></label>
+                    <label><span>До, %</span><input id="cm-settings-llm-max" class="cm-settings-input" type="number" min="0" max="100" value="75"></label>
+                </div>
+            </fieldset>
+
+            <div class="cm-settings-actions">
+                <button id="cm-settings-save" class="cm-settings-btn cm-settings-btn-primary" type="submit" disabled>Сохранить</button>
+                <span id="cm-settings-status" class="cm-settings-status" role="status"></span>
+            </div>
+        </form>
+    </section>
+</div>
+
+<script src="/download/{_global_.z}/js/cm-presets.js?{_global_.version}.1" defer></script>
+<script src="/download/{_global_.z}/js/cm-mass-match.js?{_global_.version}.3" defer></script>
+<script src="/download/{_global_.z}/js/cm-settings.js?{_global_.version}.2" defer></script>
