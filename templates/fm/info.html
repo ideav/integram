@@ -1,0 +1,131 @@
+<link rel="stylesheet" href="/css/info.css">
+<script src="/js/info.js" defer></script>
+<script>
+    document.title='Главная - '+'{_global_.z}'.charAt(0).toUpperCase()+'{_global_.z}'.slice(1);
+</script>
+<div class="info-tabs-container" style="visibility:hidden">
+    <!-- Tab bar -->
+    <div class="info-tabs" id="info-tabs">
+        <button class="info-tab" id="tab-intro" data-tab="intro">Финмодель</button>
+        <!-- <button class="info-tab" id="tab-quicklinks" data-tab="quicklinks">Быстрые ссылки</button> -->
+        <button class="info-tab" id="tab-forms" data-tab="forms">Формы и отчеты</button>
+    </div>
+
+    <!-- Финмодель tab -->
+    <div class="info-tab-content" id="content-intro">
+        <div class="info-welcome">
+            <h2 class="info-welcome-title">Финансовая модель на дэшбордах</h2>
+            <p class="info-welcome-text">База для бюджетов и финансовых моделей: статьи бюджета, значения по периодам и дэшборды, которые сводят их в отчёт о прибылях и убытках, считают итоги и показатели по формулам. В базе четыре готовых примера — откройте любой, посмотрите, как он устроен, и заведите по образцу свою модель.</p>
+        </div>
+
+        <div class="info-actions" id="info-actions">
+            <div class="info-action-item" data-action="examples">
+                <div class="info-action-header">
+                    <span class="info-action-icon info-action-icon-accent"><i class="pi pi-chart-line"></i></span>
+                    <span class="info-action-title">Четыре примера моделей</span>
+                    <span class="info-action-toggle"><i class="pi pi-chevron-down"></i></span>
+                </div>
+                <div class="info-action-body">
+                    <p>Компании в примерах вымышленные, цифры условные: поквартальные данные за 2024–2025 годы в тысячах рублей. Модели устроены одинаково и различаются цифрами.</p>
+                    <ul>
+                        <li><a href="/{_global_.z}/dash/636" class="info-action-link">ТехноСбыт</a></li>
+                        <li><a href="/{_global_.z}/dash/871" class="info-action-link">Пекарь Плюс</a></li>
+                        <li><a href="/{_global_.z}/dash/1106" class="info-action-link">ЛогоПуть</a></li>
+                        <li><a href="/{_global_.z}/dash/1341" class="info-action-link">Портфель</a></li>
+                    </ul>
+                    <p>На каждом дэшборде — лист «P&amp;L» с панелью «Финансовые результаты»: выручка, себестоимость, валовая прибыль, операционные расходы, EBITDA, инвестиции и ROI в процентах по кварталам.</p>
+                    <a href="/{_global_.z}/table/559" class="info-action-link"><i class="pi pi-arrow-right"></i> Все дэшборды</a>
+                </div>
+            </div>
+
+            <div class="info-action-item" data-action="structure">
+                <div class="info-action-header">
+                    <span class="info-action-icon"><i class="pi pi-sitemap"></i></span>
+                    <span class="info-action-title">Как устроена модель</span>
+                    <span class="info-action-toggle"><i class="pi pi-chevron-down"></i></span>
+                </div>
+                <div class="info-action-body">
+                    <p><strong>Строка бюджета</strong> — статья: «Выручка», «Себестоимость», «Операционные расходы», «Инвестиции». Статьи общие для всех моделей базы.</p>
+                    <p><strong>Значение</strong> — число по статье на дату. У значения есть <em>Метка</em> — имя модели, к которой оно относится, — и <em>Колонка группы</em> («Факт» или «План»). Так одна статья хранит цифры сразу нескольких моделей.</p>
+                    <p><strong>Дэшборд</strong> — модель целиком: интервал дат «С» и «По» и шаг периода (месяц, квартал, год). Внутри дэшборда — <strong>Листы</strong>, на листах — <strong>Панели</strong>.</p>
+                    <p><strong>Панель</strong> — таблица отчёта. Её <em>Метка</em> выбирает значения нужной модели, <em>RG</em> (повторяющаяся группа) задаёт колонки — например, «Факт» по каждому периоду. <strong>Строки</strong> панели называются так же, как статьи бюджета, и берут их значения; строка с <em>Формулой</em> считается из других строк: <code>[Выручка]-[Себестоимость]</code>, <code>Math.round([EBITDA]/[Инвестиции]*100)</code>.</p>
+                    <p>Справочники: Год, Квартал, Месяц, Период, Ед.изм., Стиль, Формат значений, Колонка группы, Тип RG.</p>
+                    <a href="/{_global_.z}/edit_types" class="info-action-link"><i class="pi pi-arrow-right"></i> Открыть структуру</a>
+                </div>
+            </div>
+
+            <div class="info-action-item" data-action="own-model">
+                <div class="info-action-header">
+                    <span class="info-action-icon"><i class="pi pi-plus-circle"></i></span>
+                    <span class="info-action-title">Как завести свою модель</span>
+                    <span class="info-action-toggle"><i class="pi pi-chevron-down"></i></span>
+                </div>
+                <div class="info-action-body">
+                    <p><strong>Из Excel.</strong> Откройте <a href="/{_global_.z}/dash-import" class="info-action-link">конвертор Excel → модель дэшборда</a> и выберите файл: имя модели берётся из имени файла, листы книги становятся листами дэшборда. Перед записью конвертор показывает, что распознал.</p>
+                    <p><strong>По образцу.</strong></p>
+                    <ol>
+                        <li>Добавьте статьи, которых нет, в таблицу <a href="/{_global_.z}/table/493" class="info-action-link">Строка бюджета</a>.</li>
+                        <li>Внесите цифры в таблицу <a href="/{_global_.z}/table/496" class="info-action-link">Значение</a>: дата начала периода, статья, колонка группы «Факт» или «План», единица измерения и метка — имя вашей модели. Много значений удобнее загрузить из файла через <a href="/{_global_.z}/upload" class="info-action-link">Загрузку</a>.</li>
+                        <li>В таблице <a href="/{_global_.z}/table/559" class="info-action-link">Дэшборд</a> создайте дэшборд с интервалом дат и периодом, в нём — лист и панель с той же меткой, что у значений, и RG «Repeating group» по колонке «Факт».</li>
+                        <li>Добавьте в панель строки с именами статей, а для итогов и показателей — строки с формулами.</li>
+                        <li>Откройте дэшборд кнопкой в строке таблицы и сверьте итоги.</li>
+                    </ol>
+                    <p>Быстрее всего начать с копии примера: повторите его лист и панель, поменяйте метку на свою и внесите свои значения.</p>
+                </div>
+            </div>
+
+            <div class="info-action-item" data-action="where-am-i">
+                <div class="info-action-header">
+                    <span class="info-action-icon"><i class="pi pi-map-marker"></i></span>
+                    <span class="info-action-title">Где я нахожусь?</span>
+                    <span class="info-action-toggle"><i class="pi pi-chevron-down"></i></span>
+                </div>
+                <div class="info-action-body">
+                    <p>Это главная страница вашей базы. Слева — меню: «Финмодели» открывает список дэшбордов, «Таблицы» — все таблицы базы.</p>
+                    <p>Эту страницу можно изменить под себя в меню <a target="info.html" href="/{_global_.z}/dir_admin" class="info-action-link">Файлы</a> — <a target="info.html" href="/ace/editor.html?src=/{_global_.z}/dir_admin/&templates=1&add_path=&gf=info.html" class="info-action-link">вот она</a>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Быстрые ссылки tab
+    <div class="info-tab-content" id="content-quicklinks" style="display:none">
+        <div class="quick-links-container">
+            <div id="quick-links" class="quick-links">
+                <div class="info-loading"><span class="info-loading-spinner"></span> Загрузка...</div>
+            </div>
+        </div>
+    </div>
+     -->
+
+    <!-- Формы и отчеты tab -->
+    <div class="info-tab-content" id="content-forms" style="display:none">
+        <div class="info-forms-description" id="forms-description">
+            <p class="info-forms-description-text">На этой вкладке вы видите наиболее актуальные отчеты и формы, которые вам нужны для ежедневной работы.</p>
+            <button class="info-forms-description-hide" onclick="infoHideFormsDescription()">Скрыть</button>
+        </div>
+        <h3 class="info-section-title">Пользовательские отчеты</h3>
+        <table class="info-table">
+            <tr class="info-table-header">
+                <th>Отчет</th><th>Описание</th>
+            </tr>
+            <!-- Begin:Пользовательские -->
+            <tr>
+                <td><a href="/{_global_.z}/query/{ЗапросID}">{Запрос}</a></td><td>{Описание}</td>
+            </tr>
+            <!-- End:Пользовательские -->
+        </table>
+        <h3 class="info-section-title">Формы</h3>
+        <table class="info-table">
+            <tr class="info-table-header">
+                <th>Наименование</th><th>Описание</th>
+            </tr>
+            <!-- Begin:Формы -->
+            <tr>
+                <td>{Вычисляемое}</td><td>{Описание}</td>
+            </tr>
+            <!-- End:Формы -->
+        </table>
+    </div>
+</div>
