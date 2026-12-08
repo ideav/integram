@@ -1,0 +1,33 @@
+# Образец update.conf — синхронизация файлов с публичным репозиторием Интеграма.
+# Скопируйте в update.conf и поправьте пути под свой сервер:  cp update.conf.example update.conf
+# Запуск:  curl "https://ваш-сервер/update.php?config=update.conf"
+#
+# Формат:
+#   repository: https://github.com/owner/repo/
+#   branch: main
+#   source_path : target_path
+#
+# Wildcards:
+#   /* в конце пути источника — копировать все файлы каталога
+#   Пример: css/* : /var/www/html/css/
+#
+# Заметки:
+#   - строки, начинающиеся с #, — комментарии;
+#   - target — каталог (файл сохраняет своё имя);
+#   - копируются только файлы новее локальных.
+
+[repository integram]
+repository: https://github.com/ideav/integram/
+branch: main
+# Репозиторий публичный — токен не нужен. Невалидный токен даёт HTTP 401 и ломает синк
+# целиком, поэтому оставляйте строку закомментированной.
+#token: your-github-personal-access-token-here
+
+# Стили и скрипты
+css/* : /var/www/html/css/
+js/* : /var/www/html/js/
+
+# Базовые шаблоны рабочих мест
+templates/* : /var/www/html/templates/
+templates/my/* : /var/www/html/templates/custom/my/
+templates/ru/* : /var/www/html/templates/custom/ru/

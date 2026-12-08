@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>File manager</title>
+    <link rel="stylesheet" href="/assets/vendor/primeicons/primeicons.css">
+    <link rel="stylesheet" href="/css/styles.css?v=20261207-gm37">
+    <!-- Собственные стили рабочего места вместо bootstrap 3.3.7 (#5000); версия — числом в адресе -->
+    <link rel="stylesheet" href="/css/dir-admin.css?5000">
+    <script src="/js/jquery-3.5.1.slim.min.js"></script>
+</head>
+<body class="dir-admin">
+<div>
+    <a href="/{_global_.z}"><i class="pi pi-home" style="font-size: 2rem; color: var(--text-primary, #333);"></i></a>
+    &nbsp; 
+    <div style="display: inline; margin-top: 7px"><a href="/{_global_.z}">Вернуться в&nbsp;основное меню</a>
+    </div>
+</div>
+<br />
+<p>
+    Это техническая страница. Здесь вы можете восстановить поврежденные файлы шаблона, если ваши страницы перестали из-за них работать.<br />
+    Оригинальные файлы можно скачать <a target="git" href="https://github.com/ideav/integram/tree/main/templates">здесь</a> и загрузить в папку <a href="/{_global_.z}/dir_admin/?templates=1">templates</a>.
+</p>
+<!-- Вкладки (#5000): «Файлы» — прежнее содержимое страницы, «Журнал» — просмотр журнала базы. -->
+<div class="da-tabs">
+    <button type="button" class="da-tab active" data-pane="da-files">Файлы</button>
+    <button type="button" class="da-tab" data-pane="da-journal">Журнал</button>
+    <button type="button" class="da-tab" data-pane="da-sql">SQL-доступ</button>
+</div>
+<div id="da-files" class="da-pane">
+<div class="container" style="margin:1px;">
+<div class="row">
+<script language="javascript">
+    var db='{_global_.z}';
+    function copyLink(link){
+        document.getElementById('copy_path').style='display:block';
+        document.getElementById('copy_path').value=link;
+        document.getElementById('copy_path').select();
+        document.execCommand('copy');
+        document.getElementById('copy_path').style='display:none';
+    }
+    function sel_all(){
+     if( !document.view_dir.cheks ) return;
+     if( !document.view_dir.cheks.length )
+    	document.view_dir.cheks.checked = document.view_dir.cheks.checked ? false : true;
+     else
+    	for(var i=0;i<document.view_dir.cheks.length;i++)
+    		document.view_dir.cheks[i].checked = document.view_dir.cheks[i].checked ? false : true;
+    }
+</script>
+<!-- Begin:&Warnings -->
+	<div class="alert alert-info" role="alert">{WARNING}</div>
+<!-- End:&Warnings -->
+<!-- Begin:&Dir_Admin -->
+<form enctype="multipart/form-data" action="/{_global_.z}/dir_admin" method="POST" name="view_dir">
+    <input type="hidden" name="_xsrf" value="{_global_.xsrf}">
+    <input name="{FOLDER}" type="hidden" value="1">
+    <input name="add_path" type="hidden" value="{ADD_PATH}">
+    <p>Директория на сервере: <b>{FOLDER}</b>. &nbsp; Перейти к директории <a href="/{_global_.z}/dir_admin/?{ANOTHER}=1">{ANOTHER}</a>.</p>
+    <p><a style="border-bottom: 1px dotted;" onclick="document.getElementById('css').style.display='block';">Путь к пользовательским стилям, шрифтам и js</a></p>
+    <div id="css" class="alert alert-info mb-0" role="alert" style="display:none;">
+        Для использования собственных стилей загрузите их в директорию <a href="/{_global_.z}/dir_admin/?download=1">download</a> (здесь можно создавать папки и подпапки для стилей, js, шрифтов и прочего), а для доступа к ним из своего html используйте такой путь:
+        <b> download/&#123;_global_.z}/</b><br />
+        Вы также можете скопировать путь к файлу по ссылке &nbsp;<i class="pi pi-copy"></i>&nbsp; возле файла.
+    </div>
+    <p><a style="border-bottom: 1px dotted;" onclick="document.getElementById('backup').style.display='block';">Архивирование базы</a></p>
+    <div id="backup" class="alert alert-info mb-0" role="alert" style="display:none;">
+        Вы можете архивировать вашу базу данных в компактный архив, чтобы потом восстановить его при необходимости. Для получения архива <a href="/{_global_.z}/backup">нажмите здесь</a>.
+        Файл будет также доступен в папке backups внутри <a href="/{_global_.z}/dir_admin/?templates=1">templates</a>.
+    </div>
+    <p><a style="border-bottom: 1px dotted;" onclick="document.getElementById('code-backup').style.display='block';">Архивирование файлов</a></p>
+    <div id="code-backup" class="alert alert-info mb-0" role="alert" style="display:none;">
+        Архив файлов базы: шаблоны в корне templates (подпапки, backups и logs не входят), фронт в корне download (js, css, conf, json, html) и подпапки download с загруженными файлами. Для получения архива <a href="/{_global_.z}/code_backup">нажмите здесь</a>.
+        Файл будет также доступен в папке backups внутри <a href="/{_global_.z}/dir_admin/?templates=1">templates</a>; восстановить — значком «Восстановить файлы» у файла .code.zip.
+    </div>
+    <p><a style="border-bottom: 1px dotted;" onclick="document.getElementById('db-template').style.display='block';">Шаблон базы</a></p>
+    <div id="db-template" class="alert alert-info mb-0" role="alert" style="display:none;">
+        Читаем шаблоны…
+    </div>
+    <p><a style="border-bottom: 1px dotted;" onclick="document.getElementById('repo-update').style.display='block'; RepoUpdate.open();">Обновление из репозитория</a></p>
+    <div id="repo-update" class="alert alert-info mb-0" role="alert" style="display:none;">
+        Читаем репозиторий…
+    </div>
+    <table class="table table-striped table-condensed table-bordered">
+      <tr>
+        <td><a href="javascript:sel_all()" title="Инвертировать выделение"><b><font size="3">*</font></b></a></td>
+        <td colspan="4" >&nbsp;<a href="/{_global_.z}/dir_admin/?{FOLDER}=1"> .. </a>
+    <!-- Begin:&Pattern -->/<a href="/{_global_.z}/dir_admin/?{_parent_.FOLDER}=1&add_path={PATH}">{NAME}</a><!-- End:&Pattern -->
+    	</td>
+      </tr>
+    <!-- Begin:&Dir_list -->
+      <tr>
+        <td><input type="checkbox"  id="cheks" name="del[]" value="{NAME}"></td>
+        <td colspan="2"><a href="/{_global_.z}/dir_admin/?{_parent_.FOLDER}=1&add_path={_parent_.ADD_PATH}/{NAME}"><b>{NAME}</b></a></td>
+        <td align="right">&nbsp;</td>
+        <td align="right">&nbsp;</td>
+      </tr>
+    <!-- End:&Dir_list -->
+    <!-- Begin:&File_list -->
+      <tr>
+        <td><input type="checkbox"  id="cheks" name="del[]" value="{NAME}"></td>
+        <td style="vertical-align:middle;">&nbsp;<a href="/{_global_.z}/dir_admin/?{_parent_.FOLDER}=1&add_path={_parent_.ADD_PATH}&gf={NAME}">{NAME}</a>&nbsp;</td>
+        <td style="padding:2px;">&nbsp;
+			<a class="menu-name" name="{NAME}" onclick="pusk('{NAME}'.replace('.html',''))" title="Запустить шаблон"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6 4v16m14-8L6 20m14-8L6 4" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg></a>
+            <a href="/ace/editor.html?src=/{_global_.z}/dir_admin/&{_parent_.FOLDER}=1&add_path={_parent_.ADD_PATH}&gf={NAME}" target="_blank" title="Редактировать (в новом окне)"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M22 16.66V22C22 22.5304 21.7893 23.0391 21.4142 23.4142C21.0391 23.7893 20.5304 24 20 24H6C5.46957 24 4.96086 23.7893 4.58579 23.4142C4.21071 23.0391 4 22.5304 4 22V8C4 7.46957 4.21071 6.96086 4.58579 6.58579C4.96086 6.21071 5.46957 6 6 6H11.34M20 4L24 8L14 18H10V14L20 4Z" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg></a>&nbsp;&nbsp;
+            <a class="menu-name" name="{NAME}" onclick="copyLink('{NAME}'.replace('.html',''))" title="Скопировать имя шаблона для вставки в меню"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 6H20C20.5304 6 21.0391 6.21071 21.4142 6.58579C21.7893 6.96086 22 7.46957 22 8V22C22 22.5304 21.7893 23.0391 21.4142 23.4142C21.0391 23.7893 20.5304 24 20 24H8C7.46957 24 6.96086 23.7893 6.58579 23.4142C6.21071 23.0391 6 22.5304 6 22V8C6 7.46957 6.21071 6.96086 6.58579 6.58579C6.96086 6.21071 7.46957 6 8 6H10M11 4H17C17.5523 4 18 4.44772 18 5V7C18 7.55228 17.5523 8 17 8H11C10.4477 8 10 7.55228 10 7V5C10 4.44772 10.4477 4 11 4Z" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg></a><span class="menu-name" name="{NAME}">&nbsp;&nbsp;</span>
+            <a class="file-name" onclick="copyLink('/{_parent_.FOLDER}/{'+'_global_.z}{_parent_.ADD_PATH}/{NAME}')" title="Скопировать ссылку для шаблона"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 6H20C20.5304 6 21.0391 6.21071 21.4142 6.58579C21.7893 6.96086 22 7.46957 22 8V22C22 22.5304 21.7893 23.0391 21.4142 23.4142C21.0391 23.7893 20.5304 24 20 24H8C7.46957 24 6.96086 23.7893 6.58579 23.4142C6.21071 23.0391 6 22.5304 6 22V8C6 7.46957 6.21071 6.96086 6.58579 6.58579C6.96086 6.21071 7.46957 6 8 6H10M11 4H17C17.5523 4 18 4.44772 18 5V7C18 7.55228 17.5523 8 17 8H11C10.4477 8 10 7.55228 10 7V5C10 4.44772 10.4477 4 11 4Z" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg></a><span class="file-name">&nbsp;&nbsp;</span>
+            <a class="file-name" onclick="copyLink('https://'+location.host+'/{_parent_.FOLDER}/{_global_.z}{_parent_.ADD_PATH}/{NAME}')" title="Скопировать абсолютную ссылку"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M11.9436 14.9336C12.373 15.5077 12.9209 15.9827 13.5501 16.3265C14.1793 16.6703 14.8751 16.8747 15.5902 16.9259C16.3054 16.9771 17.0231 16.8739 17.6949 16.6233C18.3667 16.3728 18.9767 15.9806 19.4836 15.4736L22.4836 12.4736C23.3944 11.5305 23.8983 10.2675 23.8869 8.95655C23.8755 7.64557 23.3497 6.39151 22.4227 5.46447C21.4956 4.53743 20.2415 4.01158 18.9306 4.00019C17.6196 3.9888 16.3566 4.49277 15.4136 5.40356L13.6936 7.11356M15.9436 12.9336C15.5141 12.3594 14.9662 11.8844 14.337 11.5406C13.7078 11.1969 13.0121 10.9924 12.2969 10.9412C11.5818 10.89 10.864 10.9932 10.1922 11.2438C9.52045 11.4944 8.91044 11.8865 8.40356 12.3936L5.40356 15.3936C4.49277 16.3366 3.9888 17.5996 4.00019 18.9106C4.01158 20.2216 4.53743 21.4756 5.46447 22.4027C6.39151 23.3297 7.64557 23.8555 8.95655 23.8669C10.2675 23.8783 11.5305 23.3744 12.4736 22.4636L14.1836 20.7536" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg></a><span class="file-name">&nbsp;&nbsp;</span>
+            <a class="menu-name" name="{NAME}" href="/ace/gjs.html?src=/{_global_.z}/dir_admin/&{_parent_.FOLDER}=1&add_path={_parent_.ADD_PATH}&gf={NAME}" target="_blank" title="Редактировать (в новом окне)"><img src="/ace/gjs.png" style="vertical-align: baseline;"></a>
+            <a class="restore" name="{NAME}" href="/{_global_.z}/restore/?backup_file={NAME}" title="Восстановить из архива" style="display:none"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 14V22C6 22.5304 6.21071 23.0391 6.58579 23.4142C6.96086 23.7893 7.46957 24 8 24H20C20.5304 24 21.0391 23.7893 21.4142 23.4142C21.7893 23.0391 22 22.5304 22 22V14M18 8L14 4M14 4L10 8M14 4V17" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg></a>&nbsp;
+            <a class="code-restore" name="{NAME}" href="/{_global_.z}/code_restore/?backup_file={NAME}" title="Восстановить файлы из архива" style="display:none"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 14V22C6 22.5304 6.21071 23.0391 6.58579 23.4142C6.96086 23.7893 7.46957 24 8 24H20C20.5304 24 21.0391 23.7893 21.4142 23.4142C21.7893 23.0391 22 22.5304 22 22V14M18 8L14 4M14 4L10 8M14 4V17" stroke="#1A1A1A" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg></a>&nbsp;
+        </td>
+        <td align="right"> &nbsp;{SIZE}</td>
+        <td align="left"> &nbsp;{TIME}</td>
+      </tr>
+    <!-- End:&File_list -->
+    <tr>
+    <td colspan="5"><input class="btn btn-default" type="submit" name="delete" value="Удалить выбранные" ></td>
+    </tr>
+    </table>
+    <p>Файлов: {FILES}, каталогов: {FOLDERS}</p>
+</form>
+<input id="copy_path" type="text" value="" style="display:none;">
+<form action="/{_global_.z}/dir_admin/?{FOLDER}=1" method="POST" style="max-width:400px">
+    <input name="add_path" type="hidden" value="{ADD_PATH}">
+    <input type="hidden" name="_xsrf" value="{_global_.xsrf}">
+    <div class="input-group">
+       <input name="dir_name" class="form-control" type="text" placeholder="Новый каталог">
+       <span class="input-group-btn">
+            <input class="btn btn-default" type="submit" name="mkdir" value="Создать" >
+       </span>
+    </div>
+</form>
+<br />
+<form action="/{_global_.z}/dir_admin/?{FOLDER}=1" method="POST" style="max-width:400px">
+    <input name="add_path" type="hidden" value="{ADD_PATH}">
+    <input type="hidden" name="_xsrf" value="{_global_.xsrf}">
+    <div class="input-group">
+       <input name="dir_name" class="form-control" type="text" placeholder="Новый файл">
+       <span class="input-group-btn">
+            <input class="btn btn-default" type="submit" name="touch" value="Создать" >
+       </span>
+    </div>
+</form>
+<br />
+<table class="table table-striped table-condensed table-bordered">
+    <tr>
+        <td>
+            <form enctype="multipart/form-data" action="/{_global_.z}/dir_admin/?{FOLDER}=1" method="POST">
+                <input name="add_path" type="hidden" value="{ADD_PATH}">
+                <input type="hidden" name="_xsrf" value="{_global_.xsrf}">
+                <p>Загрузить файл: <input name="userfile" type="file"></p>
+                <p><label><input type="checkbox" name="rewrite"> Перезаписать </label>&nbsp; &nbsp; &nbsp; 
+                <input class="btn btn-default" type="submit" name="upload" value="Загрузить" ></p>
+            </form>
+        </td>
+    </tr>
+</table>
+<!-- Секция целиком живёт в подблоке Sessions, а счётчик берётся у родителя через
+     _parent_. Шаблоны деплоятся сами (update.php), index.php — вручную, поэтому
+     шаблон обязан пережить ядро, которое про сессии ещё не знает: подблок отдаст
+     пустоту, остальная страница останется цела. Точка вставки SESSIONS прямо в
+     блоке Dir_Admin так не умеет — разбор обрывается на первой недостающей
+     переменной, и вместе с ней пропадают списки файлов и каталогов (issue #4624).
+     В комментариях фигурные скобки не ставим: движок читает их как точки вставки. -->
+<!-- Begin:&Sessions -->
+<br />
+<h4>Запросы к базе данных</h4>
+<p>Сессии MySQL, занятые запросом прямо сейчас: дольше всех работающие — сверху, от запроса показаны первые 127 символов.
+   Зависшую сессию можно снять — выполняемый ею запрос прервётся.</p>
+<form action="/{_global_.z}/dir_admin/?{_parent_.FOLDER}=1" method="POST">
+    <input name="add_path" type="hidden" value="{_parent_.ADD_PATH}">
+    <input type="hidden" name="_xsrf" value="{_global_.xsrf}">
+    <table class="table table-striped table-condensed table-bordered">
+      <tr>
+        <td><b>Сессия</b></td>
+        <td align="right"><b>Время, с</b></td>
+        <td><b>Состояние</b></td>
+        <td><b>Запрос</b></td>
+        <td>&nbsp;</td>
+      </tr>
+    <!-- Begin:&Processlist -->
+      <tr>
+        <td>{PID}</td>
+        <td align="right">{TIME}</td>
+        <td>{STATE}</td>
+        <td style="font-family:monospace;font-size:12px;word-break:break-all">{SQL}</td>
+        <td align="right" style="white-space:nowrap">{OWN}
+            <button class="btn btn-default btn-xs" type="submit" name="kill" value="{PID}" {DISABLED}
+                    onclick="return confirm('Снять сессию {PID}?')">Снять</button>
+        </td>
+      </tr>
+    <!-- End:&Processlist -->
+    </table>
+    <p>Запросов выполняется: {_parent_.SESSIONS}. &nbsp;<a href="/{_global_.z}/dir_admin/?{_parent_.FOLDER}=1&add_path={_parent_.ADD_PATH}">Обновить</a></p>
+</form>
+<!-- End:&Sessions -->
+<!-- Секция задач cron живёт в своём подблоке по той же причине, что и сессии: шаблон обязан
+     пережить ядро, которое про cron ещё не знает. Счётчик берётся у родителя через _parent_. -->
+<!-- Begin:&Crontab -->
+<br />
+<h4>Задачи cron</h4>
+<p>Задачи расписания сервера для этой базы: имя базы стоит в строке запуска (db=имя базы, адрес /имя базы/ или папка базы).
+   Секреты в строке скрыты. Задачи заводит администратор сервера.</p>
+<table class="table table-striped table-condensed table-bordered">
+  <tr>
+    <td><b>Расписание</b></td>
+    <td><b>Команда</b></td>
+    <td><b>Пояснение</b></td>
+  </tr>
+<!-- Begin:&Cronlist -->
+  <tr>
+    <td style="font-family:monospace;white-space:nowrap">{SCHEDULE}</td>
+    <td style="font-family:monospace;font-size:12px;word-break:break-all">{COMMAND}</td>
+    <td>{NOTE}</td>
+  </tr>
+<!-- End:&Cronlist -->
+</table>
+<p>Задач: {_parent_.CRONTASKS}.</p>
+<!-- End:&Crontab -->
+<!-- End:&Dir_Admin -->
+</div>
+</div>
+</div>
+<div id="da-journal" class="da-pane" hidden>
+    <p>Журнал базы: запросы к ней и изменения данных, от самых новых. Страницами по 100 строк; дальше вглубь истории — кнопкой «Старее».
+       Условия поиска сочетаются по «И», регистр не важен. Клик по строке раскрывает её целиком. Журнал доступен администратору базы.</p>
+    <div id="journal-viewer"></div>
+</div>
+<!-- SQL-доступ (#5373): вьюхи пользователя по правам его роли и учётка MySQL для внешнего SQL-клиента -->
+<div id="da-sql" class="da-pane" hidden>
+    <p>Внешний SQL-клиент (DBeaver, DataGrip, Excel/Power BI через ODBC) читает базу только на чтение.
+       Для выбранного пользователя строятся представления MySQL по правам его роли: таблицы, колонки и
+       Запросы, которые роль видит. Имя представления — <code>&lt;пользователь&gt;_&lt;таблица или запрос&gt;</code>;
+       таблица и Запрос с одним именем дают представление Запроса. Пароли и токены не выводятся.
+       Учётке MySQL видны только представления этого пользователя. Выдаёт доступ владелец базы.</p>
+    <div id="ext-access"></div>
+    <h4>Как подключиться через SSH-туннель</h4>
+    <ol>
+        <li>Пользователь создаёт SSH-ключ (<code>ssh-keygen -t ed25519</code>) и присылает администратору
+            сервера открытую часть — файл <code>~/.ssh/id_ed25519.pub</code>.</li>
+        <li>Администратор сервера добавляет ключ в учётку туннеля:
+            <code>sudo scripts/ext-ssh-tunnel.sh add-key &lt;файл ключа&gt;</code>. Ключ открывает только
+            туннель к MySQL: без командной строки и без других портов.</li>
+        <li>Здесь: выбрать пользователя, нажать «Выдать доступ / пересобрать» и передать пользователю логин
+            и пароль. Пароль показывается один раз; новый — той же кнопкой с заполненным полем «Пароль».</li>
+        <li>У пользователя туннель — командой из ответа (<code>ssh -N -L 13306:…</code>) или в DBeaver:
+            вкладка «SSH» подключения — хост, порт и пользователь SSH из ответа, свой ключ; на вкладке
+            «Main» — хост MySQL со стороны сервера, порт, логин, пароль и база из ответа.</li>
+        <li>С туннелем из командной строки подключение идёт на <code>127.0.0.1:13306</code>, база —
+            <code>ext_&lt;база&gt;</code>.</li>
+    </ol>
+    <p>Структура или права роли изменились — нажмите «Выдать доступ / пересобрать» ещё раз: представления
+       сами не обновляются. «Отозвать» удаляет представления пользователя и его учётку MySQL.
+       Встроенные значения Запросов (текущий пользователь, сегодняшняя дата) берутся на момент пересборки;
+       маски строк роли в представлениях таблиц не применяются.</p>
+</div>
+<!-- Просмотр журнала (#5000): запускается при первом открытии вкладки «Журнал» -->
+<script src="/js/journal-viewer.js?5000" defer></script>
+<script>
+    window.addEventListener('load', function() {
+        var box = document.getElementById('journal-viewer');
+        if (window.JournalViewer && box) JournalViewer.init({ db: db, container: 'journal-viewer' });
+        function show(name) {
+            Array.prototype.forEach.call(document.querySelectorAll('.da-tab'), function(t) {
+                t.classList.toggle('active', t.getAttribute('data-pane') === name);
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('.da-pane'), function(p) { p.hidden = p.id !== name; });
+            if (name === 'da-journal' && box && box.start) box.start();
+            if (name === 'da-sql' && window.ExtAccess && document.view_dir)
+                ExtAccess.init({ db: db, xsrf: document.view_dir._xsrf ? document.view_dir._xsrf.value : '', box: document.getElementById('ext-access') });
+            var hash = name === 'da-journal' ? '#journal' : (name === 'da-sql' ? '#sql' : '');
+            try { history.replaceState(null, '', hash || location.pathname + location.search); } catch (e) {}
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('.da-tab'), function(t) {
+            t.addEventListener('click', function() { show(t.getAttribute('data-pane')); });
+        });
+        if (location.hash === '#journal') show('da-journal');
+        if (location.hash === '#sql') show('da-sql');
+    });
+</script>
+<!-- SQL-доступ (#5373): выбор пользователя, выдача/пересборка и отзыв доступа -->
+<script src="/js/ext-access.js?5373" defer></script>
+<script src="/js/app.js?v=20261207-gm37"></script>
+<script src="/js/form-submit.js" defer></script>
+<script src="/js/js.js"></script>
+<!-- Обновление из репозитория (#4874): сводная templates/download базы против
+     репозитория и заливка изменившихся файлов под токеном текущего пользователя.
+     Скрипт глобальный (js деплоится во все базы), кэш сбрасывается числом-версией
+     в адресе — при правках файла поднимать вручную. #4876: инициализация в try/catch —
+     любая ошибка видна текстом в панели, а не только в консоли планшета. -->
+<script src="/js/repo-update.js?4876.2" defer></script>
+<!-- Восстановление из архива .dmp.zip (#5166): окно с SQL архива и подтверждением, затем заливка в базу -->
+<script src="/js/restore-backup.js?5166" defer></script>
+<script>
+    window.addEventListener('load', function() {
+        if (window.RestoreBackup && document.view_dir)
+            RestoreBackup.init({ db: db, xsrf: document.view_dir._xsrf ? document.view_dir._xsrf.value : '' });
+    });
+</script>
+<!-- Восстановление файлов из архива .code.zip (#5168): окно с составом архива и подтверждением, затем запись файлов -->
+<script src="/js/code-restore.js?5168" defer></script>
+<script>
+    window.addEventListener('load', function() {
+        if (window.CodeRestore && document.view_dir)
+            CodeRestore.init({ db: db, xsrf: document.view_dir._xsrf ? document.view_dir._xsrf.value : '' });
+    });
+</script>
+<!-- Шаблон базы (#5364): фиксация версии — снимок данных и файлов — и свои версии с модерацией -->
+<script src="/js/db-templates.js?5379" defer></script>
+<script>
+    window.addEventListener('load', function() {
+        var box = document.getElementById('db-template');
+        if (window.DbTemplates && document.view_dir && box)
+            DbTemplates.initDirAdmin({ db: db, xsrf: document.view_dir._xsrf ? document.view_dir._xsrf.value : '', box: box });
+    });
+</script>
+<script>
+    window.addEventListener('load', function() {
+        if (!window.RepoUpdate || !document.view_dir) return;
+        var box = document.getElementById('repo-update');
+        try {
+            RepoUpdate.init({ db: db, xsrf: document.view_dir._xsrf ? document.view_dir._xsrf.value : '' });
+        } catch (e) {
+            if (box) {
+                box.style.display = 'block';
+                box.textContent = 'Ошибка инициализации обновления из репозитория: '
+                    + (e && e.message ? e.message : e);
+            }
+            return;
+        }
+        if (box) box.textContent = 'Нажмите «Обновление из репозитория», чтобы проверить расхождения.';
+    });
+</script>
+<script>
+    if(search.download)
+        $('.menu-name').remove();
+    else{
+        $('.file-name,.menu-name:not([name$=".html"])').remove();
+        $('.restore[name$=".dmp.zip"]').show();
+        $('.code-restore[name$=".code.zip"]').show();
+    }
+	function pusk(link){
+         window.open('/{_global_.z}/'+link, '_blank');
+    }
+</script>
+</body>
+</html>

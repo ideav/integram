@@ -1,0 +1,302 @@
+<div class="tasks-container">
+    <div id="tasks-table"
+         data-integram-table
+         data-api-url="/{_global_.z}/metadata/{_global_.id}"
+         data-page-size="20"
+         data-cookie-prefix="tasks-object"
+         data-title=""
+         data-instance-name="tasksTable"></div>
+</div>
+<link rel="stylesheet" href="/css/integram-table.css?{_global_.version}.4" />
+<script src="/js/column-name-dict.js"></script>
+<script src="/js/integram-table.js?{_global_.version}.9"></script>
+<script src="/js/hints.js"></script>
+<!-- Workspace hints -->
+<style>
+#table-hint-box {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 420px;
+    background: var(--card-bg, #fff);
+    border-radius: 12px;
+    padding: 1.25rem 1.25rem 1rem;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.28);
+    z-index: 2000;
+    display: none;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+}
+#table-hint-box .hint-drag-handle {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    right: 12px;
+    height: 2rem;
+    cursor: grab;
+    border-radius: 12px 12px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: right;
+}
+#table-hint-box .hint-drag-handle:active { cursor: grabbing; }
+#table-hint-box .hint-drag-handle .hint-drag-icon {
+    font-size: 1rem;
+    color: var(--text-secondary, #888);
+    pointer-events: none;
+    line-height: 1;
+    letter-spacing: 2px;
+}
+#table-hint-mobile-toggle {
+    display: none;
+    position: fixed;
+    right: 1rem;
+    z-index: 2001;
+    background: var(--button-primary, #0d6efd);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: 1.2rem;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    align-items: center;
+    justify-content: center;
+}
+@media (max-width: 767px) {
+    #table-hint-box { width: calc(100% - 2rem); max-width: none; }
+    #table-hint-mobile-toggle { display: flex; }
+}
+</style>
+<div id="table-hint-box">
+    <div class="hint-drag-handle" id="table-hint-drag-handle" title="Это окно можно перетаскивать по экрану"><span class="hint-drag-icon">⠿⠿</span></div>
+    <div id="table-hint-1" style="display:none;">
+        <h3 style="margin:0 0 0.75rem; font-size:1.05rem; color:var(--text-primary);"><span style="margin-right:0.4rem;">💡</span>Добавление записи</h3>
+        <p style="color:var(--text-secondary); font-size:0.9rem; line-height:1.5; margin:0 0 1rem;">Нажмите синюю кнопку «+» сверху, чтобы открыть форму добавления записи в строку, или синюю кнопку «+» снизу, чтобы добавить новую строку прямо в эту таблицу. Заполните поля и нажмите «Сохранить».</p>
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+            <button onclick="tableHintClose()" style="padding:0.35rem 0.9rem; border:1px solid var(--border-color); border-radius:6px; background:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">Закрыть</button>
+        </div>
+    </div>
+    <div id="table-hint-2" style="display:none;">
+        <h3 style="margin:0 0 0.75rem; font-size:1.05rem; color:var(--text-primary);"><span style="margin-right:0.4rem;">💡</span>Сортировка и фильтрация</h3>
+        <p style="color:var(--text-secondary); font-size:0.9rem; line-height:1.5; margin:0 0 1rem;">Нажмите на заголовок столбца для сортировки. Используйте строку поиска над таблицей или фильтры в колонках для нахождения нужных записей.</p>
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+            <button onclick="tableHintClose()" style="padding:0.35rem 0.9rem; border:1px solid var(--border-color); border-radius:6px; background:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">Закрыть</button>
+        </div>
+    </div>
+    <div id="table-hint-3" style="display:none;">
+        <h3 style="margin:0 0 0.75rem; font-size:1.05rem; color:var(--text-primary);"><span style="margin-right:0.4rem;">💡</span>Редактирование и удаление</h3>
+        <p style="color:var(--text-secondary); font-size:0.9rem; line-height:1.5; margin:0 0 1rem;">Нажмите на ячейку для редактирования прямо в таблице. Для удаления строки используйте кнопку <i class="pi pi-check-square"></i>, по которой можно выделить удаляемые записи и удалить их кнопкой удаления. Изменения применяются после подтверждения.</p>
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+            <button onclick="tableHintClose()" style="padding:0.35rem 0.9rem; border:none; border-radius:6px; background:var(--button-primary,#0d6efd); color:#fff; cursor:pointer; font-size:0.85rem;">Понятно</button>
+        </div>
+    </div>
+</div>
+<button id="table-hint-mobile-toggle" title="Переместить подсказку" aria-label="Переместить подсказку вверх/вниз" style="bottom:5rem;"></button>
+<!-- Info modal for table/440 (discount/club cards) -->
+<style>
+#table-info-modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 3000;
+    align-items: center;
+    justify-content: center;
+}
+#table-info-modal-overlay.visible {
+    display: flex;
+}
+#table-info-modal {
+    background: var(--card-bg, #fff);
+    border-radius: 12px;
+    padding: 1.5rem 1.5rem 1.25rem;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.32);
+    width: 90%;
+    max-width: 440px;
+    z-index: 3001;
+}
+#table-info-modal p {
+    color: var(--text-secondary, #555);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    margin: 0 0 1.25rem;
+}
+#table-info-modal .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+}
+</style>
+<div id="table-info-modal-overlay">
+    <div id="table-info-modal">
+        <p>В этой таблице вы можете хранить свои клубные и дисконтные карты, чтобы не носить их с собой, а показывать их фото в различных заведениях. Добавляйте здесь записи с названием заведений и прикладывайте к ним фото карт.</p>
+        <p>Удобнее и проще сделать 1 пункт в меню, чем ставить отдельное приложение с рекламой и обновлениями для таких пустяков.</p>
+        <p>Кликните ячейку с фото, чтобы приложить фото вашей карты.</p>
+        <div class="modal-footer">
+            <button onclick="tableInfoModalClose()" style="padding:0.4rem 1.1rem; border:none; border-radius:6px; background:var(--button-primary,#0d6efd); color:#fff; cursor:pointer; font-size:0.9rem;">Понятно</button>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    // "Info seen" flags and hints_mode are kept in localStorage, not cookies, so
+    // they are not sent to the server on every request. A legacy cookie of the
+    // same name is migrated on first read and then deleted.
+    function getCookie(name) {
+        var legacy = null;
+        var prefix = name + '=';
+        var parts = document.cookie ? document.cookie.split(';') : [];
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i].trim();
+            if (part.indexOf(prefix) === 0) { legacy = decodeURIComponent(part.substring(prefix.length)); break; }
+        }
+        try {
+            if (legacy !== null) {
+                if (localStorage.getItem(name) === null && legacy !== '') localStorage.setItem(name, legacy);
+                document.cookie = name + '=; path=/; max-age=0';
+            }
+            return localStorage.getItem(name);
+        } catch (e) {
+            return legacy;
+        }
+    }
+    function setCookie(name, value) {
+        try {
+            localStorage.setItem(name, value);
+            if (document.cookie.indexOf(name + '=') !== -1) document.cookie = name + '=; path=/; max-age=0';
+        } catch (e) {
+            document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=31536000';
+        }
+    }
+    window.tableInfoModalClose = function() {
+        var overlay = document.getElementById('table-info-modal-overlay');
+        if (overlay) overlay.classList.remove('visible');
+        setCookie('table_info_440_seen', '1', 365);
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        var path = window.location.pathname;
+        var isTable440 = /\/table\/440(\/.*)?$/.test(path);
+        if (!isTable440) return;
+        if (typeof user === 'undefined' || typeof db === 'undefined') return;
+        if (user !== db) return;
+        if (getCookie('hints_mode') === 'off') return;
+        if (getCookie('table_info_440_seen') === '1') return;
+        var overlay = document.getElementById('table-info-modal-overlay');
+        if (overlay) overlay.classList.add('visible');
+    });
+})();
+</script>
+<!-- Info modal for table/18 (users list) -->
+<style>
+#table-info-modal-18-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 3000;
+    align-items: center;
+    justify-content: center;
+}
+#table-info-modal-18-overlay.visible {
+    display: flex;
+}
+#table-info-modal-18 {
+    background: var(--card-bg, #fff);
+    border-radius: 12px;
+    padding: 1.5rem 1.5rem 1.25rem;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.32);
+    width: 90%;
+    max-width: 440px;
+    z-index: 3001;
+}
+#table-info-modal-18 p {
+    color: var(--text-secondary, #555);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    margin: 0 0 1.25rem;
+}
+#table-info-modal-18 .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+}
+</style>
+<div id="table-info-modal-18-overlay">
+    <div id="table-info-modal-18">
+        <p>Интеграм поставляется не в виде чистого листа, как Google-sheets или Airtable, а в нём уже есть некоторые таблицы, необходимые в любом проекте: пользователи, роли, запросы, доступы и прочее. Это список пользователей, зарегистрированных в этой базе Интеграма.<br><br>Изначально в списке только один пользователь&nbsp;— администратор, это вы. Администратор может добавлять сюда других пользователей, назначая им <i>Роль</i>, а для <i>Роли</i> можно задавать доступы к таблицам и рабочим местам системы.</p>
+        <div class="modal-footer">
+            <button onclick="tableInfoModal18Close()" style="padding:0.4rem 1.1rem; border:none; border-radius:6px; background:var(--button-primary,#0d6efd); color:#fff; cursor:pointer; font-size:0.9rem;">Понятно</button>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    // "Info seen" flags and hints_mode are kept in localStorage, not cookies, so
+    // they are not sent to the server on every request. A legacy cookie of the
+    // same name is migrated on first read and then deleted.
+    function getCookie(name) {
+        var legacy = null;
+        var prefix = name + '=';
+        var parts = document.cookie ? document.cookie.split(';') : [];
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i].trim();
+            if (part.indexOf(prefix) === 0) { legacy = decodeURIComponent(part.substring(prefix.length)); break; }
+        }
+        try {
+            if (legacy !== null) {
+                if (localStorage.getItem(name) === null && legacy !== '') localStorage.setItem(name, legacy);
+                document.cookie = name + '=; path=/; max-age=0';
+            }
+            return localStorage.getItem(name);
+        } catch (e) {
+            return legacy;
+        }
+    }
+    function setCookie(name, value) {
+        try {
+            localStorage.setItem(name, value);
+            if (document.cookie.indexOf(name + '=') !== -1) document.cookie = name + '=; path=/; max-age=0';
+        } catch (e) {
+            document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=31536000';
+        }
+    }
+    window.tableInfoModal18Close = function() {
+        var overlay = document.getElementById('table-info-modal-18-overlay');
+        if (overlay) overlay.classList.remove('visible');
+        setCookie('table_info_18_seen', '1', 365);
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        var path = window.location.pathname;
+        var isTable18 = /\/table\/18(\/.*)?$/.test(path);
+        if (!isTable18) return;
+        if (typeof user === 'undefined' || typeof db === 'undefined') return;
+        if (user !== db) return;
+        if (getCookie('hints_mode') === 'off') return;
+        if (getCookie('table_info_18_seen') === '1') return;
+        var overlay = document.getElementById('table-info-modal-18-overlay');
+        if (overlay) overlay.classList.add('visible');
+    });
+})();
+</script>
+<script>
+// Workspace-specific hint configuration for 'table'.
+// Texts and steps are defined here; the display mechanism is in /js/hints.js.
+document.addEventListener('DOMContentLoaded', function() {
+    window.initHints({
+        workspace: 'table',
+        steps: 3,
+        onInit: function(api) {
+            var btns = document.querySelectorAll('button, .btn, [role="button"]');
+            btns.forEach(function(btn) {
+                var txt = btn.textContent || btn.innerText || '';
+                if (txt.trim() === '+' || txt.toLowerCase().indexOf('добавить') !== -1 || txt.toLowerCase().indexOf('add') !== -1) {
+                    btn.addEventListener('click', function() { api.advance(2); });
+                }
+            });
+        }
+    });
+});
+</script>

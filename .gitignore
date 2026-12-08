@@ -1,0 +1,12 @@
+/.env
+/.env.local
+/docker/certs/
+/logs/*
+!/logs/.htaccess
+/download/*
+!/download/.htaccess
+/templates/custom/
+# update.conf — локальный: в нём может лежать токен, в репозиторий он не попадает
+/update.conf
+*.log
+node_modules/

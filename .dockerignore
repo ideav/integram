@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.local
+ci-logs/
+docker/certs/
+experiments/
+logs/
+node_modules/
+*.log
+*.tmp
