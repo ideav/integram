@@ -845,6 +845,8 @@
 
         planActions: {
             apply: { label: 'Применить', said: 'Применить план' },
+            // python2node#1580: план сверх лимита отмены (plan.irreversible) — только явное согласие
+            apply_irreversible: { label: 'Применить без возможности отмены', said: 'Применить план без возможности отмены' },
             cancel: { label: 'Отменить', said: 'Отменить план' },
             undo: { label: 'Отменить', said: 'Отменить действие агента' }
         },
@@ -855,7 +857,7 @@
         renderPlan: function (wrap, plan) {
             if (!wrap || !plan || !plan.id) return;
             this.disablePlan(plan.id);
-            var actions = plan.status === 'pending' ? ['apply', 'cancel']
+            var actions = plan.status === 'pending' ? [plan.irreversible ? 'apply_irreversible' : 'apply', 'cancel']
                 : plan.undo ? ['undo'] : [];   // applied или partial (python2node#1027)
             if (!actions.length) return;
             var self = this;
@@ -867,6 +869,7 @@
                 btn.className = 'ai-agent-plan-btn ai-agent-plan-' + action;
                 btn.textContent = self.planActions[action].label;
                 if (action === 'undo') btn.title = 'Вернуть записи как были до действия агента';
+                if (action === 'apply_irreversible') btn.title = 'В плане больше записей, чем можно вернуть кнопкой «Отменить»';
                 btn.addEventListener('click', function () { self.sendPlanAction(action, plan.id); });
                 bar.appendChild(btn);
                 (self.planButtons[plan.id] = self.planButtons[plan.id] || []).push(btn);

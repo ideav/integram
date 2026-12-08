@@ -13282,6 +13282,8 @@ function aiAgentSubmitRequest($com){
     $planId = isset($_POST["plan"]) ? (string)$_POST["plan"] : "";
     $actionLabels = array(   # подписи действий в ленте чата
         "apply" => t9n("[RU]Применить план[EN]Apply the plan"),
+        # python2node#1580: план сверх лимита отмены исполняется только по явному согласию на необратимость
+        "apply_irreversible" => t9n("[RU]Применить план без возможности отмены[EN]Apply the plan without undo"),
         "cancel" => t9n("[RU]Отменить план[EN]Cancel the plan"),
         "undo" => t9n("[RU]Отменить действие агента[EN]Undo the agent's action")
     );
@@ -13291,7 +13293,7 @@ function aiAgentSubmitRequest($com){
     # Проверка оплаты (закеширована). При отсутствии/истечении оплаты — ссылка на оплату.
     # Отказаться от плана и вернуть базу как была можно и без оплаты.
     $payment = checkAiAgentPayment($z);
-    if(empty($payment["ok"]) && $action !== "cancel" && $action !== "undo")
+    if(empty($payment["ok"]) && $action !== "cancel" && $action !== "undo")	# apply и apply_irreversible — с оплатой
         aiAgentError($payment["message"], 402, array("paymentStatus" => $payment["status"], "payUrl" => $payment["payUrl"]));
 
     $message = $action !== "" ? $actionLabels[$action] : (isset($_POST["message"]) ? trim((string)$_POST["message"]) : "");
@@ -13547,6 +13549,8 @@ function aiAgentPlanPublic($plan){
             if(is_scalar($line))
                 $summary[] = mb_substr((string)$line, 0, 500);
     $out = array("id" => (string)$plan["id"], "status" => $status, "summary" => $summary, "undo" => !empty($plan["undo"]));
+    if(($status === "pending") && !empty($plan["irreversible"]))	# python2node#1580: отменить такой план будет нельзя
+        $out["irreversible"] = TRUE;
     foreach(array("expires_at", "undo_until") as $k)
         if(isset($plan[$k]) && is_numeric($plan[$k]))
             $out[$k] = (int)$plan[$k];
