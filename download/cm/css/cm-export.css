@@ -1,0 +1,151 @@
+.cm-export {
+    --xe-ink: var(--text-primary, oklch(28% 0.025 255));
+    --xe-muted: var(--text-secondary, oklch(52% 0.03 255));
+    --xe-line: var(--border-color, oklch(88% 0.018 255));
+    --xe-surface: var(--card-bg, oklch(99% 0.006 255));
+    --xe-subtle: var(--bg-secondary, oklch(96% 0.012 255));
+    --xe-accent: var(--button-primary, oklch(55% 0.2 255));
+    padding: 20px;
+    color: var(--xe-ink);
+}
+
+.cm-export-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--xe-line);
+}
+
+.cm-export-head h1 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.cm-export-head p,
+.cm-export-status,
+.cm-export-api p {
+    color: var(--xe-muted);
+}
+
+.cm-export-head p {
+    margin: 5px 0 0;
+}
+
+.cm-export-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cm-export-btn {
+    min-height: 38px;
+    padding: 7px 13px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.cm-export-btn-primary {
+    border-color: var(--xe-accent);
+    background: var(--xe-accent);
+    color: oklch(98% 0.006 255);
+}
+
+.cm-export-btn-secondary {
+    border-color: var(--xe-line);
+    background: var(--xe-surface);
+    color: var(--xe-ink);
+}
+
+.cm-export-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cm-export-btn:focus-visible,
+.cm-export-api summary:focus-visible {
+    outline: 2px solid var(--xe-accent);
+    outline-offset: 2px;
+}
+
+.cm-export-status {
+    min-height: 24px;
+    padding: 12px 0;
+    font-size: 0.86rem;
+}
+
+.cm-export-status.is-error {
+    color: var(--danger, oklch(48% 0.19 25));
+}
+
+.cm-export-table-wrap {
+    max-height: calc(100vh - 270px);
+    overflow: auto;
+    border: 1px solid var(--xe-line);
+    border-radius: 8px;
+}
+
+.cm-export-table {
+    width: 100%;
+    min-width: 780px;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.cm-export-table th,
+.cm-export-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--xe-line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.cm-export-table th {
+    position: sticky;
+    top: 0;
+    background: var(--xe-subtle);
+    color: var(--xe-muted);
+}
+
+.cm-export-empty {
+    padding: 32px 18px;
+    color: var(--xe-muted);
+    text-align: center;
+}
+
+.cm-export-api {
+    margin-top: 16px;
+}
+
+.cm-export-api summary {
+    cursor: pointer;
+    font-weight: 650;
+}
+
+.cm-export-api > code {
+    display: block;
+    margin-top: 10px;
+    padding: 10px;
+    overflow-wrap: anywhere;
+    border-radius: 6px;
+    background: var(--xe-subtle);
+}
+
+@media (max-width: 680px) {
+    .cm-export {
+        padding: 14px;
+    }
+
+    .cm-export-head {
+        flex-direction: column;
+    }
+
+    .cm-export-actions,
+    .cm-export-btn {
+        width: 100%;
+    }
+}
