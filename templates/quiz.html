@@ -950,12 +950,18 @@ function submitForm(){
             }
         }
         else if(fld.base==='BOOLEAN'){
-            if(!fld.hidden&&fld.required){
-                val=el?el.checked:(iquiz.userValues&&iquiz.userValues[fld.id]==='1');
-                if(!val){
-                    e+='Поставьте '+fld.name+'<br />';
-                    if(el) $(el).css('border','2px solid red');
-                }
+            // #6002: отмеченная галка уходит в запись; галка с прошлой страницы — из userValues
+            if(el&&el.type==='checkbox')
+                val=el.checked;
+            else if(el&&fld.hidden)
+                val=el.value==='1';
+            else
+                val=!!iquiz.userValues&&iquiz.userValues[fld.id]==='1';
+            if(val)
+                vars.append('t'+fld.id,'1');
+            else if(!fld.hidden&&fld.required){
+                e+='Поставьте '+fld.name+'<br />';
+                if(el) $(el).css('border','2px solid red');
             }
         }
         else{
