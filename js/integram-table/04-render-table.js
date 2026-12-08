@@ -224,6 +224,7 @@
                             }
                         </tbody>
                         </table>
+                        <div class="integram-table-bottom-spacer" aria-hidden="true"></div>
                     </div>
                     ${ this.renderScrollCounter() }
                 </div>

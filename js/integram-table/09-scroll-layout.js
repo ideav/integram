@@ -378,6 +378,22 @@
                 scrollCounter.classList.toggle('rows-beneath', overlaps);
             };
 
+            // Room after the last row inside the scroll container (issue #5984): the spacer
+            // is as tall as the distance from the counter's top to the bottom of the window,
+            // so scrolling to the end lifts the last row above the counter. The counter is
+            // position:fixed, so the height depends only on the counter and the window, never on
+            // scrollTop or the table height — scrolling and appending rows leave it unchanged.
+            const updateBottomClearance = () => {
+                const spacer = this.container.querySelector('.integram-table-bottom-spacer');
+                if (!spacer) return;
+                const counterRect = scrollCounter.getBoundingClientRect();
+                const clearance = counterRect.height > 0
+                    ? Math.max(0, Math.ceil(window.innerHeight - counterRect.top) + 8)
+                    : 0;
+                const height = clearance + 'px';
+                if (spacer.style.height !== height) spacer.style.height = height;
+            };
+
             const updateScrollCounterPosition = () => {
                 // Use .app-content left edge instead of tableWrapper, so the counter stays
                 // at a fixed viewport position when the table scrolls horizontally (issue #1010).
@@ -385,6 +401,7 @@
                 const anchorEl = appContent || tableWrapper;
                 const rect = anchorEl.getBoundingClientRect();
                 scrollCounter.style.left = (rect.left + 20) + 'px';
+                updateBottomClearance();
                 updateScrollCounterOpacity();
             };
 

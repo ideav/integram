@@ -29,7 +29,6 @@
     position: relative;
     /* margin: 20px 0; */
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    padding-bottom: 60px; /* Leave space for fixed .scroll-counter at bottom (issue #1925) */
 }
 
 #form-settings-btn {
@@ -46,6 +45,14 @@
     overflow-y: auto;
     width: 100%;
     /* border-radius: 4px; */
+}
+
+/* Empty room after the last row inside the scroll container, so the fixed .scroll-counter
+   does not cover it when scrolled to the end (issue #5984). JS sets the exact height from the
+   counter position (attachScrollCounterPositioning); 66px = counter bottom 20 + height 38 + 8. */
+.integram-table-bottom-spacer {
+    height: 66px;
+    pointer-events: none;
 }
 
 /* Sticky horizontal scrollbar */
