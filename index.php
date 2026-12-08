@@ -8045,7 +8045,7 @@ function Get_block_data($block, $exe=TRUE, $noFilters=FALSE)
 					break;
 
 				default:
-					$blocks[$block]["title"][] = "Integram";
+					$blocks[$block]["title"][] = t9n("[RU]Интеграм[EN]Integram");
 			}
 #print_r($GLOBALS);die($a);
 			break;
