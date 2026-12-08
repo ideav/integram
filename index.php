@@ -13537,7 +13537,7 @@ function aiAgentPlanPublic($plan){
     if(!is_array($plan) || !isset($plan["id"]) || !preg_match('/^[a-z0-9]{1,64}$/i', (string)$plan["id"]))
         return null;
     $status = isset($plan["status"]) ? strtolower((string)$plan["status"]) : "";
-    if(!in_array($status, array("pending", "applied", "failed", "cancelled", "undone", "expired"), true))
+    if(!in_array($status, array("pending", "applied", "partial", "failed", "cancelled", "undone", "expired"), true))
         return null;
     $summary = array();
     if(isset($plan["summary"]) && is_array($plan["summary"]))
