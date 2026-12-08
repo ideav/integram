@@ -782,6 +782,26 @@ function createUser(){
     var userSecret=randomSecret();
     intApi('POST','_m_new/18?JSON&up=1&t18=iquiz&NEW_115=IQuiz&t130='+userSecret,'createUser','',userSecret);
 }
+// #6018: API отдаёт секрет пользователя маской, поэтому открытый секрет ссылок хранится
+// одной строкой «Настройки» на базу (t271=QUIZ_SECRET, значение в t273) — общей для всех опросов
+var QUIZ_SECRET='QUIZ_SECRET',quizNewSecret='';
+function isMaskedSecret(s){
+    return !s||/^\*+$/.test(s);
+}
+function checkSecret(){
+    intApi('GET','object/269?JSON&F_271='+QUIZ_SECRET,'checkSecret');
+}
+function saveSecret(s){
+    if(qGrants.secretId)
+        intApi('POST','_m_set/'+qGrants.secretId+'?JSON','secretSaved','t273='+encodeURIComponent(s));
+    else
+        intApi('POST','_m_new/269?JSON&up=1','secretSaved','t269='+encodeURIComponent('Секрет ссылок опросов')
+            +'&t271='+QUIZ_SECRET+'&t273='+encodeURIComponent(s));
+}
+function issueSecret(){
+    var s=randomSecret();
+    intApi('POST','_m_set/'+qGrants.userId+'?JSON','secretIssued','t130='+s,s);
+}
 function dropObj(i){
     intApi('POST','_m_del/'+i+'?JSON','dropObj');
     $('#grantTable,#grantForm').html('');
@@ -1016,8 +1036,44 @@ function intApi(m,u,b,vars,index){
                     qGrants.roleId=json.reqs[qGrants.userId].ref_115.split(':').pop();
                     qGrants.secret=json.reqs[qGrants.userId][130];
                     $('#createUser').html(resultText('Готово','success','edit_obj/'+qGrants.userId)+grantAction('Удалить',qGrants.userId));
-                    intApi('GET','object/116?JSON&F_U='+qGrants.roleId,'checkRole');
+                    if(isMaskedSecret(qGrants.secret)){
+                        qGrants.secret='';
+                        checkSecret();
+                    }
+                    else
+                        intApi('GET','object/116?JSON&F_U='+qGrants.roleId,'checkRole');
                 }
+                break;
+
+            case 'checkSecret':
+                if(json.object&&json.object.length){
+                    qGrants.secretId=json.object[0].id;
+                    qGrants.secret=(json.reqs&&json.reqs[qGrants.secretId]&&json.reqs[qGrants.secretId][273])||'';
+                }
+                if(quizNewSecret){
+                    // пользователь iquiz только что создан с этим секретом — он и есть секрет ссылок
+                    i=quizNewSecret;
+                    quizNewSecret='';
+                    saveSecret(i);
+                }
+                else if(qGrants.secret)
+                    intApi('GET','object/116?JSON&F_U='+qGrants.roleId,'checkRole');
+                else
+                    issueSecret();
+                break;
+
+            case 'secretIssued':
+                if(json.id||json.obj)
+                    saveSecret(index);
+                else
+                    $('#createUser').html(resultText('Ошибка','danger','edit_obj/'+qGrants.userId));
+                break;
+
+            case 'secretSaved':
+                if(json.id||json.obj)
+                    checkUser();
+                else
+                    $('#createUser').html(resultText('Ошибка','danger','object/269?F_271='+QUIZ_SECRET));
                 break;
 
             case 'checkRole':
@@ -1038,8 +1094,10 @@ function intApi(m,u,b,vars,index){
                 break;
 
             case 'createUser':
-                if(json.id)
+                if(json.id){
+                    quizNewSecret=index;
                     checkUser();
+                }
                 else
                     $('#createUser').html(resultText('Ошибка','danger','object/18'));
                 break;
