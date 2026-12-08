@@ -1187,6 +1187,8 @@ function Api_always_json_mark($a){
         $GLOBALS["dumpAPI"] = 1;
     if($a === "_queue" || $a === "_schedule")	# #5850: очередь отправок и расписание — ответ всегда JSON
         $GLOBALS["dumpAPI"] = 1;
+    if($a === "subtree")	# crm#5986: снимок поддерева записи — ответ всегда JSON
+        $GLOBALS["dumpAPI"] = 1;
     if($a === "snapshot")	# #5798: offline-снапшот — ответ всегда JSON, 401 без токена тоже JSON
         $GLOBALS["dumpAPI"] = 1;
 }
@@ -1631,7 +1633,7 @@ function Login_locked_die($u, $left){
 }
 # Права короткого токена ядра (m.*) действуют на маршрут: только чтение API и разрешённая запись
 function Token_scope_allows($scope, $a, $method){
-	if(in_array($a, array("metadata", "object", "edit_obj", "report", "xsrf"), TRUE))
+	if(in_array($a, array("metadata", "object", "edit_obj", "report", "xsrf", "subtree"), TRUE))
 		return ($method === "GET") || ($method === "HEAD") || ($method === "POST" && $a === "report");
 	if(substr($a, 0, 6) === "_m_del")
 		return (strpos($scope, "w") !== FALSE) && (strpos($scope, "d") !== FALSE);
@@ -15557,6 +15559,9 @@ function ApplyMBatch($payload)
 		if(is_array($src) && isset($src["tx"]) && is_scalar($src["tx"])
 				&& !in_array(strtolower(trim((string)$src["tx"])), array("0", "false", "no", "off"), TRUE))
 			$tx = TRUE;
+	foreach($ops as $op)	# crm#5986: restore вставляет поддерево — только одной транзакцией с остальным пакетом
+		if(is_array($op) && isset($op["op"]) && is_string($op["op"]) && (strtolower(trim($op["op"])) === "restore"))
+			$tx = TRUE;
 	$tx = $tx && Write_tx_begin("batch");
 	$rolledBack = FALSE;
 	foreach($ops as $n => $op){
@@ -15578,8 +15583,19 @@ function ApplyMBatch($payload)
 			if($kind === "new")
 				$last = (int)$n;
 			$res["id"] = isset($op["id"]) && is_scalar($op["id"]) ? $op["id"] : 0;
-			if(!in_array($kind, array("save", "set", "new", "del"), TRUE))
-				throw new IntegramOpError(t9n("[RU]Неизвестная операция '$kind': допустимы save, set, new и del[EN]Unknown op '$kind': expected save, set, new or del"));
+			if(!in_array($kind, array("save", "set", "new", "del", "restore"), TRUE))
+				throw new IntegramOpError(t9n("[RU]Неизвестная операция '$kind': допустимы save, set, new, del и restore[EN]Unknown op '$kind': expected save, set, new, del or restore"));
+			if($kind === "restore"){	# crm#5986: поддерево из снимка с исходными id
+				$rec = isset($op["id"]) && is_scalar($op["id"]) ? (int)$op["id"] : 0;
+				$res["id"] = $rec;
+				if($rec <= 0)
+					throw new IntegramOpError(t9n("[RU]Не указан id записи[EN]Record id is required"));
+				$res["restored"] = ApplyMRestore($rec, isset($op["rows"]) ? $op["rows"] : NULL);
+				$res["ok"] = TRUE;
+				$done++;
+				$results[] = $res;
+				continue;
+			}
 			$op = BatchRefs($op, $created, $prev);
 			# #5242: таблицу операции new можно назвать именем
 			if(($kind === "new") && isset($op["id"]) && is_string($op["id"]) && !ctype_digit(trim($op["id"])) && function_exists("Sj_find_table")){
@@ -15923,6 +15939,201 @@ function ApplyMDel($id)
 			BatchDelete(""); // Flush batch
             $a = "object";
 	return $id;
+}
+# crm#5986: снимок поддерева записи и его восстановление с исходными id — настоящая отмена
+# удаления (ИИ-агент, python2node#1580). _m_del удаляет запись и все строки под ней (BatchDelete):
+# реквизиты, подчинённые записи на всю глубину. Снимок — эти строки как есть (id, up, ord, t, val),
+# восстановление (операция restore пакета _m_batch) вставляет их обратно с теми же id.
+define("SUBTREE_LIMIT", 10000);		# Строк в снимке по умолчанию
+define("SUBTREE_LIMIT_MAX", 100000);	# Потолок строк снимка и операции restore
+# Снимок поддерева записи $id: сама запись и все строки под ней, родители раньше детей. Строк
+# больше $limit — только count и too_many, без строк. files — строки типа «файл»: сам файл
+# восстановление не возвращает. Права — как на удаление записи: снимок отдаёт все поля, в том
+# числе закрытые роли колонки, и нужен перед удалением или правкой.
+function Subtree_snapshot($id, $limit = SUBTREE_LIMIT)
+{
+	global $z;
+	$id = (int)$id;
+	$limit = max(1, min((int)$limit, SUBTREE_LIMIT_MAX));
+	if($id <= 1)
+		my_die(t9n("[RU]Неверный id: {$id}[EN]Wrong id: $id"));
+	$root = mysqli_fetch_array(Exec_sql("SELECT obj.id, obj.up, obj.ord, obj.t, obj.val, par.up pup FROM $z obj"
+				." LEFT JOIN $z par ON par.id=obj.up WHERE obj.id=$id", "Subtree root (#5986)"));
+	if(!$root)
+		my_die(t9n("[RU]Объект $id не найден[EN]Object $id not found"), "404 Not Found");
+	if(((int)$root["up"] === 0) || (((int)$root["up"] > 1) && ($root["pup"] !== NULL) && ((int)$root["pup"] === 0)))
+		my_die(t9n("[RU]$id — метаданные, а не запись[EN]$id is metadata, not a record"));
+	Check_Grant($id);
+	Check_Rec_masks($id);
+	$row = function($r){
+		return array("id" => (int)$r["id"], "up" => (int)$r["up"], "ord" => (int)$r["ord"], "t" => (int)$r["t"], "val" => (string)$r["val"]);
+	};
+	$rows = array($row($root));
+	$types = array((int)$root["t"] => 1);	# Тип строки => строк этого типа
+	$seen = array($id => TRUE);
+	$count = 1;
+	$level = array($id);
+	while(count($level)){
+		$next = array();
+		foreach(array_chunk($level, 1000) as $chunk){
+			$data_set = Exec_sql("SELECT id, up, ord, t, val FROM $z WHERE up IN (".implode(",", $chunk).") ORDER BY up, id", "Subtree rows (#5986)");
+			while($r = mysqli_fetch_array($data_set)){
+				if(isset($seen[(int)$r["id"]]))
+					continue;
+				$seen[(int)$r["id"]] = TRUE;
+				$count++;
+				$next[] = (int)$r["id"];
+				$types[(int)$r["t"]] = isset($types[(int)$r["t"]]) ? $types[(int)$r["t"]] + 1 : 1;
+				if($count <= $limit)
+					$rows[] = $row($r);
+			}
+		}
+		$level = $next;
+	}
+	$files = 0;
+	foreach(array_chunk(array_keys($types), 1000) as $chunk){
+		$data_set = Exec_sql("SELECT id, t FROM $z WHERE id IN (".implode(",", $chunk).") AND up=0", "Subtree file types (#5986)");
+		while($r = mysqli_fetch_array($data_set))
+			if(isset($GLOBALS["basics"][$r["t"]]) && ($GLOBALS["basics"][$r["t"]] === "FILE"))
+				$files += $types[(int)$r["id"]];
+	}
+	$out = array("id" => $id, "count" => $count, "limit" => $limit, "files" => $files);
+	if($count > $limit)
+		$out["too_many"] = TRUE;
+	else
+		$out["rows"] = $rows;
+	return $out;
+}
+# Операция restore пакета _m_batch: вставить строки снимка Subtree_snapshot с их id. $id — запись
+# снимка (корень), $rows — строки снимка. Отказ (my_die → ошибка операции) — если id занят, корня
+# нет или он не один, строка висит не под строкой снимка, тип или цель ссылки не существуют, у
+# уникальной таблицы под тем же родителем уже есть запись с тем же значением, нет прав. Права — как
+# на создание записи этого типа у этого родителя (Check_Grant, Grant_1level, маски роли) для корня
+# и каждой строки под ним. Соседям корня возвращается сдвиг ord, обратный сдвигу _m_del. Пакет с
+# restore всегда одна транзакция (ApplyMBatch): не встало целиком — не встаёт ничего.
+function ApplyMRestore($id, $rows)
+{
+	global $z;
+	$id = (int)$id;
+	if(!is_array($rows) || !count($rows))
+		my_die(t9n("[RU]restore: нет строк снимка (rows)[EN]restore: no snapshot rows"));
+	if(count($rows) > SUBTREE_LIMIT_MAX)
+		my_die(t9n("[RU]restore: строк больше ".SUBTREE_LIMIT_MAX."[EN]restore: more than ".SUBTREE_LIMIT_MAX." rows"));
+	$byId = array();
+	foreach($rows as $r){
+		if(!is_array($r))
+			my_die(t9n("[RU]restore: строка снимка должна быть объектом[EN]restore: a snapshot row must be an object"));
+		foreach(array("id", "up", "ord", "t") as $k)
+			if(!isset($r[$k]) || !is_scalar($r[$k]) || !preg_match('/^\d+$/', trim((string)$r[$k])))
+				my_die(t9n("[RU]restore: у строки нет числового $k[EN]restore: the row has no numeric $k"));
+		$one = array("id" => (int)$r["id"], "up" => (int)$r["up"], "ord" => (int)$r["ord"], "t" => (int)$r["t"]
+					, "val" => (isset($r["val"]) && is_scalar($r["val"])) ? (string)$r["val"] : "");
+		if(($one["id"] <= 1) || ($one["up"] < 1) || ($one["t"] < 1))
+			my_die(t9n("[RU]restore: недопустимая строка[EN]restore: invalid row")." ".$one["id"]);
+		if(isset($byId[$one["id"]]))
+			my_die(t9n("[RU]restore: id повторяется[EN]restore: duplicate id")." ".$one["id"]);
+		$byId[$one["id"]] = $one;
+	}
+	if(!isset($byId[$id]))
+		my_die(t9n("[RU]restore: записи $id нет среди строк снимка[EN]restore: record $id is not among the snapshot rows"));
+	foreach($byId as $r)
+		if(($r["id"] !== $id) && !isset($byId[$r["up"]]))
+			my_die(t9n("[RU]restore: строка ".$r["id"]." не под записью $id (up=".$r["up"].")[EN]restore: row ".$r["id"]." is not under record $id (up=".$r["up"].")"));
+	$root = $byId[$id];
+	# Порядок вставки — родители раньше детей; строка, до которой от корня не дойти, — цикл
+	$order = array();
+	$kids = array();
+	foreach($byId as $r)
+		if($r["id"] !== $id)
+			$kids[$r["up"]][] = $r["id"];
+	$level = array($id);
+	while(count($level)){
+		$next = array();
+		foreach($level as $i){
+			$order[] = $i;
+			if(isset($kids[$i]))
+				foreach($kids[$i] as $k)
+					$next[] = $k;
+		}
+		$level = $next;
+	}
+	if(count($order) !== count($byId))
+		my_die(t9n("[RU]restore: строки снимка не складываются в дерево[EN]restore: the snapshot rows do not form a tree"));
+	# Все id свободны
+	foreach(array_chunk(array_keys($byId), 1000) as $chunk){
+		$busy = array();
+		$data_set = Exec_sql("SELECT id FROM $z WHERE id IN (".implode(",", $chunk).") ORDER BY id", "Restore: busy ids (#5986)");
+		while($r = mysqli_fetch_array($data_set))
+			$busy[] = $r["id"];
+		if(count($busy))
+			my_die(t9n("[RU]restore: id заняты[EN]restore: ids are occupied").": ".implode(", ", array_slice($busy, 0, 20)).(count($busy) > 20 ? "…" : ""), "409 Conflict");
+	}
+	# Типы и цели ссылок (t) существуют — в базе или среди строк снимка
+	$need = array();
+	foreach($byId as $r)
+		if(!isset($byId[$r["t"]]))
+			$need[$r["t"]] = TRUE;
+	$found = array();
+	foreach(array_chunk(array_keys($need), 1000) as $chunk){
+		$data_set = Exec_sql("SELECT id FROM $z WHERE id IN (".implode(",", $chunk).")", "Restore: types and ref targets (#5986)");
+		while($r = mysqli_fetch_array($data_set))
+			$found[(int)$r["id"]] = TRUE;
+	}
+	$lost = array_diff(array_keys($need), array_keys($found));
+	if(count($lost))
+		my_die(t9n("[RU]restore: нет записей, на которые указывают строки (t)[EN]restore: the rows refer to missing records (t)").": "
+			.implode(", ", array_slice($lost, 0, 20)), "409 Conflict");
+	# Корень: тип — таблица, родитель на месте, права на создание
+	$type = mysqli_fetch_array(Exec_sql("SELECT id, up, ord FROM $z WHERE id=".$root["t"], "Restore: root type (#5986)"));
+	if(!$type || ((int)$type["up"] !== 0))
+		my_die(t9n("[RU]restore: тип записи ".$root["t"]." не таблица[EN]restore: record type ".$root["t"]." is not a table"));
+	if($root["up"] !== 1){
+		$par = mysqli_fetch_array(Exec_sql("SELECT up FROM $z WHERE id=".$root["up"], "Restore: parent (#5986)"));
+		if(!$par)
+			my_die(t9n("[RU]restore: родительской записи ".$root["up"]." нет[EN]restore: parent record ".$root["up"]." not found"), "409 Conflict");
+		if((int)$par["up"] === 0)
+			my_die(t9n("[RU]restore: родитель ".$root["up"]." — метаданные[EN]restore: parent ".$root["up"]." is metadata"));
+		Check_Grant($root["up"], $root["t"]);
+		Check_Rec_masks($root["up"]);
+	}
+	elseif(Grant_1level($root["t"]) != "WRITE")
+		my_die(t9n("[RU]У вас нет прав на создание объектов этого типа.[EN]You don't have permission to create this type of object"), "403 Forbidden");
+	if((string)$type["ord"] === "1"){	# Уникальная таблица: такое значение под тем же родителем уже заведено заново
+		$dup = mysqli_fetch_array(Exec_sql("SELECT id FROM $z WHERE t=".$root["t"]." AND up=".$root["up"]
+					." AND val='".addcslashes($root["val"], "\\\'")."' LIMIT 1", "Restore: unique value (#5986)"));
+		if($dup)
+			my_die(t9n("[RU]restore: запись с этим значением уже есть[EN]restore: a record with this value already exists")." (".$dup["id"].")", "409 Conflict");
+	}
+	# Соседи: обратный сдвиг ord (_m_del уменьшал ord тех, кто стоял после записи)
+	if($root["up"] > 1)
+		Exec_sql("UPDATE $z SET ord=ord+1 WHERE up=".$root["up"]." AND t=".$root["t"]." AND ord>=".$root["ord"], "Restore: move peers (#5986)");
+	# Вставка: родители раньше детей, по 500 строк одним запросом
+	foreach(array_chunk($order, 500) as $chunk){
+		$values = array();
+		foreach($chunk as $i){
+			$r = $byId[$i];
+			$values[] = "(".$r["id"].", ".$r["up"].", ".$r["ord"].", ".$r["t"].", '".addcslashes($r["val"], "\\\'")."')";
+		}
+		Exec_sql("INSERT INTO $z (id, up, ord, t, val) VALUES ".implode(", ", $values), "Restore: insert rows (#5986)");
+	}
+	# Права на строки под корнем и маски роли — по вставленному, как у записи, которая уже есть
+	Check_Rec_masks($id);
+	if($GLOBALS["GLOBAL_VARS"]["user"] != "admin"){
+		$checked = array();
+		foreach($order as $i){
+			$r = $byId[$i];
+			if($i === $id)
+				continue;
+			$key = $byId[$r["up"]]["t"].":".$r["t"];
+			if(!isset($checked[$key])){
+				Check_Grant($r["up"], $r["t"]);
+				$checked[$key] = TRUE;
+			}
+			if(isset($kids[$i]))
+				Check_Rec_masks($i);
+		}
+	}
+	return count($order);
 }
 # Тело команды _m_save. Вынесено из switch по той же причине.
 # Тело команды _m_new. Вынесено из switch по той же причине, что ApplyMSet: пакетная запись
@@ -18065,6 +18276,8 @@ if(Validate_Token())
 		#   ,{"op":"new", "id":1078,"up":1,"fields":{"t1078":"Чай"}}		# id — таблица
 		#   ,{"op":"new", "id":1081,"up":1,"fields":{"t1083":":id2"}}		# ссылка на запись операции 2
 		#   ,{"op":"del", "id":824687}]
+		#   ,{"op":"restore","id":824687,"rows":[{"id":824687,"up":1,"ord":3,"t":1078,"val":"Чай"},…]}
+		# restore (crm#5986) — вставка строк снимка subtree/{id} с их id; пакет с restore всегда одна транзакция.
 		# ":id" — запись последней new, ":idN" — запись new с номером N (BatchRefs). Не больше
 		# BATCH_OPS_LIMIT операций, без tx пакет не атомарен (у каждой операции свой ok/error); ?tx=1 — одна транзакция, первый отказ откатывает всё (crm#5892).
 		# Ответ: {"results":[{"n":0,"op":"save","id":831921,"ok":true}
@@ -18716,6 +18929,13 @@ if(Validate_Token())
 				api_dump(json_encode(array("error"=>t9n("[RU]Запись $id не найдена, вероятно, она была удалена или не является данными[EN]Record #$id not found, it might be deleted or is not a record"))), "rec_$id.json");
 			break;
 			
+		# crm#5986: снимок поддерева записи — GET /{db}/subtree/{id}?limit=N (по умолчанию SUBTREE_LIMIT),
+		# ответ всегда JSON: {"id","count","limit","files","rows":[{"id","up","ord","t","val"}…]}; строк больше
+		# limit — "too_many":true без rows. Строки возвращает операция restore пакета _m_batch.
+		case "subtree":
+			api_dump(json_encode(Subtree_snapshot($id, isset($_REQUEST["limit"]) ? (int)$_REQUEST["limit"] : SUBTREE_LIMIT)
+				, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), "subtree.json");
+			break;
 		case "obj_meta":
         	$sql = "SELECT obj.id, obj.up, obj.t, obj.val, req.id req_t, req.t ref_id, refs.id ref, req.val attrs, req.ord
         				, CASE WHEN refs.id IS NULL THEN typs.t ELSE refs.t END base_typ
