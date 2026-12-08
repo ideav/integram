@@ -14,6 +14,7 @@
                 instanceName: options.instanceName || 'table',
                 onCellClick: options.onCellClick || null,
                 onDataLoad: options.onDataLoad || null,
+                rowClass: options.rowClass || null,  // (row, rowIndex) → доп. класс <tr> (crm#6006)
                 // New options for dual data source support
                 dataSource: options.dataSource || 'report',  // 'report' or 'table'
                 tableTypeId: options.tableTypeId || null,   // Required for dataSource='table'

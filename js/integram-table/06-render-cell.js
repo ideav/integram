@@ -583,7 +583,7 @@
                 const row = rowInfo.data;
                 const selectedClass = this.selectedRows.has(rowInfo.originalIndex) ? 'row-selected' : '';
 
-                rowsHtml += `<tr class="${ selectedClass }">`;
+                rowsHtml += `<tr class="${ selectedClass }${ this.extraRowClass(row, rowInfo.originalIndex) }">`;
 
                 // Add checkbox column if enabled
                 if (this.checkboxMode) {

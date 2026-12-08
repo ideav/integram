@@ -212,7 +212,7 @@
                             ${ this.groupingEnabled && this.groupedData.length > 0 ?
                                 this.renderGroupedRows(orderedColumns, instanceName) :
                                 this.data.map((row, rowIndex) => `
-                                    <tr class="${ this.selectedRows.has(rowIndex) ? 'row-selected' : '' }">
+                                    <tr class="${ this.selectedRows.has(rowIndex) ? 'row-selected' : '' }${ this.extraRowClass(row, rowIndex) }">
                                         ${ this.checkboxMode ? `<td class="checkbox-column-cell"><input type="checkbox" class="row-select-checkbox" data-row-index="${ rowIndex }" ${ this.selectedRows.has(rowIndex) ? 'checked' : '' }></td>` : '' }
                                         ${ orderedColumns.map((col, colIndex) => {
                                             const cellValue = row[this.columns.indexOf(col)];
@@ -280,6 +280,15 @@
                     }
                 }
             }
+        }
+
+        // Доп. класс строки из options.rowClass(row, rowIndex) — с ведущим пробелом или '' (crm#6006).
+        extraRowClass(row, rowIndex) {
+            if (typeof this.options.rowClass !== 'function') return '';
+            let cls = '';
+            try { cls = this.options.rowClass(row, rowIndex) || ''; } catch (e) { console.warn('[IntegramTable] rowClass:', e); }
+            cls = String(cls).replace(/[^\w\s-]/g, '').trim();
+            return cls ? ' ' + cls : '';
         }
 
         renderFilterCell(column, columnIndex = 0) {

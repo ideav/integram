@@ -31,6 +31,7 @@ class IntegramTable{
                 instanceName: options.instanceName || 'table',
                 onCellClick: options.onCellClick || null,
                 onDataLoad: options.onDataLoad || null,
+                rowClass: options.rowClass || null,  // (row, rowIndex) → доп. класс <tr> (crm#6006)
                 // New options for dual data source support
                 dataSource: options.dataSource || 'report',  // 'report' or 'table'
                 tableTypeId: options.tableTypeId || null,   // Required for dataSource='table'
@@ -2147,7 +2148,7 @@ class IntegramTable{
                             ${ this.groupingEnabled && this.groupedData.length > 0 ?
                                 this.renderGroupedRows(orderedColumns, instanceName) :
                                 this.data.map((row, rowIndex) => `
-                                    <tr class="${ this.selectedRows.has(rowIndex) ? 'row-selected' : '' }">
+                                    <tr class="${ this.selectedRows.has(rowIndex) ? 'row-selected' : '' }${ this.extraRowClass(row, rowIndex) }">
                                         ${ this.checkboxMode ? `<td class="checkbox-column-cell"><input type="checkbox" class="row-select-checkbox" data-row-index="${ rowIndex }" ${ this.selectedRows.has(rowIndex) ? 'checked' : '' }></td>` : '' }
                                         ${ orderedColumns.map((col, colIndex) => {
                                             const cellValue = row[this.columns.indexOf(col)];
@@ -2215,6 +2216,15 @@ class IntegramTable{
                     }
                 }
             }
+        }
+
+        // Доп. класс строки из options.rowClass(row, rowIndex) — с ведущим пробелом или '' (crm#6006).
+        extraRowClass(row, rowIndex) {
+            if (typeof this.options.rowClass !== 'function') return '';
+            let cls = '';
+            try { cls = this.options.rowClass(row, rowIndex) || ''; } catch (e) { console.warn('[IntegramTable] rowClass:', e); }
+            cls = String(cls).replace(/[^\w\s-]/g, '').trim();
+            return cls ? ' ' + cls : '';
         }
 
         renderFilterCell(column, columnIndex = 0) {
@@ -3127,7 +3137,7 @@ class IntegramTable{
                 const row = rowInfo.data;
                 const selectedClass = this.selectedRows.has(rowInfo.originalIndex) ? 'row-selected' : '';
 
-                rowsHtml += `<tr class="${ selectedClass }">`;
+                rowsHtml += `<tr class="${ selectedClass }${ this.extraRowClass(row, rowInfo.originalIndex) }">`;
 
                 // Add checkbox column if enabled
                 if (this.checkboxMode) {
