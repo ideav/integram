@@ -239,7 +239,7 @@ function Report_set_value($id, $key, $setVal, &$row, $curl){
 }
 
 # Цель записи: существующая запись $row["i$key"] или новая под родителем.
-# Новая: родитель — запись выборки ($row["i<тип родителя>"]), 1 для независимой, либо запись,
+# Новая: родитель — запись выборки ($row["p<тип родителя>"]), 1 для независимой, либо запись,
 # которую создаёт другая SET-колонка в этой же строке (тогда её id ждут в $new_id_needed).
 # Возвращает array(i, new, typ, u, o, link): i — id цели (у новой — родитель; у новой записи
 # связанной таблицы — "L<id исходной>"), u/o — up и порядок новой (o = 0 — порядок вычислить при
@@ -257,7 +257,7 @@ function Report_set_target($id, $key, $row, $rec, &$set_update, &$new_id_needed)
 			trace("_ We are parent");
 			if(isset($GLOBALS["STORED_REPS"][$id]["PARENT"][$typ]))	# and somebody's array Req
 			{	# Get our parent's ID
-				$u = $row["i".$GLOBALS["STORED_REPS"][$id]["PARENT"][$typ]];
+				$u = $row["p".$GLOBALS["STORED_REPS"][$id]["PARENT"][$typ]];
 				$o = 0; # We'll need the Order value
 			}
 			else{	# we are no one's Req
@@ -268,7 +268,7 @@ function Report_set_target($id, $key, $row, $rec, &$set_update, &$new_id_needed)
 			}
 		}
 		else	# We are a Req
-			$u = $row["i$parent"];
+			$u = $row["p$parent"];
 		if($u == 0)	# Our parent doesn't exist yet
 		{
 			trace("_ Our parent doesn't exist yet");
@@ -358,15 +358,17 @@ function Report_set_ref($id, $key, $typ, $rec, &$row, &$set_update, &$dsRefs){
 
 # Сборка SQL (Compile_Report, шаг 4 #5889): что SET-колонка $key добавляет в запрос.
 # $pfx — префиксы полей этого исполнения: array(p, pi, pr, pu) — "a","i","r","u" для запроса и
-# "a$id_", "i$id_"… для вложенного. Части запроса ($field_names, $displayName, $displayVal,
+# "a$id_", "i$id_"… для вложенного. id записи родителя-таблицы — с префиксом "p" ("p", "p$id_"):
+# i{N} — колонка N, p{N} — таблица N; одно имя на оба затирало бы id (#6014). Части запроса ($field_names, $displayName, $displayVal,
 # $joined, $fields, $names) меняются по ссылке так же, как раньше в теле Compile_Report.
 
 # SET-колонка в SELECT: i{кол} — id записи, которую меняем (у ссылки — id реквизита-ссылки r…),
-# u{кол} — новое значение, вычисленное в SQL, i{родитель} — id записи родителя $par, если
+# u{кол} — новое значение, вычисленное в SQL, p{родитель} — id записи родителя $par, если
 # колонка не из главной таблицы своего родителя.
 function Report_set_select($id, $key, $par, $typ, $alias, $par_alias, $master, $field, $pfx,
 		&$field_names, &$displayName, &$displayVal, &$joined, &$fields, &$names){
 	list($p, $pi, $pr, $pu) = $pfx;
+	$pp = "p".substr($pi, 1);	# префикс id родителя-таблицы
 	trace("REP_COL_SET for $key - ".$GLOBALS["STORED_REPS"][$id][REP_COL_SET][$key]);
 	# Fetch the ID to update the value
 	$displayName["$pi$key"] = "$pi$key";
@@ -396,24 +398,24 @@ function Report_set_select($id, $key, $par, $typ, $alias, $par_alias, $master, $
 	$fields["$pu$key"] = "$pu$alias.id";
 	$names["$pu$key"] = "$pu$key";
 
-	if(!isset($field_names["$pi$par"]) && ($par != $typ))
+	if(!isset($field_names["$pp$par"]) && ($par != $typ))
 	{
-		$field_names["$pi$par"] = "$p$par.id $pi$par";
-		$displayName["$pi$par"] = "$pi$par";
-		$displayVal["$pi$par"] = "$p$par".($par == $master ? "." : "_")."id";
+		$field_names["$pp$par"] = "$p$par.id $pp$par";
+		$displayName["$pp$par"] = "$pp$par";
+		$displayVal["$pp$par"] = "$p$par".($par == $master ? "." : "_")."id";
 		if($master == $par_alias)
-			$joined["$p$par_alias"]["$pi$par"] = "";
+			$joined["$p$par_alias"]["$pp$par"] = "";
 		elseif(strpos(implode(" ", $joined["$p$par_alias"]), "$p$par".($par == $master ? "." : "_")."id") === false)
-			$joined["$p$par_alias"]["$pi$par"] = "$p$par.id $p$par".($par == $master ? "." : "_")."id";
-		$fields["$pi$par"] = "$p$par.id";
-		$names["$pi$par"] = "$pi$par";
+			$joined["$p$par_alias"]["$pp$par"] = "$p$par.id $p$par".($par == $master ? "." : "_")."id";
+		$fields["$pp$par"] = "$p$par.id";
+		$names["$pp$par"] = "$pp$par";
 	}
 }
 
 # SET-колонка не главной таблицы: строка выборки нужна, даже если подходящей записи нет — тогда
 # SET её создаст. $moveFilter — у колонки есть фильтр: он уходит из WHERE в ON таблицы $typ
 # ($tables) и её соединения с главной ($joinedOn). Для подчинённой таблицы в SELECT добавляется
-# id родителя i{PARENT}: под ним создаётся новая запись.
+# id родителя p{PARENT}: под ним создаётся новая запись.
 function Report_set_on($id, $key, $typ, $p, $par_alias, $master, $moveFilter,
 		&$tables, &$joinedOn, &$filters, &$masterFilters, &$field_names, &$displayName, &$displayVal, &$joined){
 	if($moveFilter)
@@ -426,18 +428,18 @@ function Report_set_on($id, $key, $typ, $p, $par_alias, $master, $moveFilter,
 	if(!isset($GLOBALS["STORED_REPS"][$id]["PARENT"][$typ]))
 		return;
 	$par_id = $GLOBALS["STORED_REPS"][$id]["PARENT"][$typ];
-	if(strpos($field_names[$key], "a$par_id.id i$par_id")) # Already fetching the parent ID
+	if(strpos($field_names[$key], "a$par_id.id p$par_id")) # Already fetching the parent ID
 		return;
-	$field_names[$key] .= ", a$par_id.id i$par_id";	# Fetch parent ID to create a req
+	$field_names[$key] .= ", a$par_id.id p$par_id";	# Fetch parent ID to create a req
 	if($moveFilter)
 	{
-		$displayVal["i$par_id"] = $par_id == $master ? "a$par_id.id, a$par_id.id i$par_id" : "i$par_id";
-		$joined["a$par_id"]["a$par_id.id"] = "a$par_id.id i$par_id ";
+		$displayVal["p$par_id"] = $par_id == $master ? "a$par_id.id, a$par_id.id p$par_id" : "p$par_id";
+		$joined["a$par_id"]["a$par_id.id"] = "a$par_id.id p$par_id ";
 	}
 	else
 	{
-		$displayName["i$par_id"] = "i$par_id";
-		$displayVal["i$par_id"] = "a$par_id.id";
+		$displayName["p$par_id"] = "p$par_id";
+		$displayVal["p$par_id"] = "a$par_id.id";
 		$joined["a$par_id"]["a$par_id.id"] = "a$par_id.id";
 	}
 }
