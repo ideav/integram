@@ -806,7 +806,8 @@
 
         // python2node#849: preset — текст кнопки действия из ответа агента; поле ввода и
         // вложения при этом не трогаем.
-        send: function (preset) {
+        // crm#6036: opts.keepContext — «Продолжить прежний»: вопрос в прежнюю сессию агента.
+        send: function (preset, opts) {
             if (this.sending) return;
             var fromAction = typeof preset === 'string';
             var text = fromAction ? preset.trim() : (this.input ? this.input.value.trim() : '');
@@ -822,6 +823,9 @@
             if (context) form.append('context', JSON.stringify(context));
             if (this.autoApply && this.autoApply.checked) form.append('auto_apply', '1');
             if (this.guardWanted()) form.append('guard', '1');
+            if (opts && opts.keepContext) form.append('keep_context', '1');
+            // Новый вопрос закрывает прежние «Продолжить прежний»: агент их уже не примет.
+            this.disableKeepContext();
             if (!this.conversationId) this.setConversation(this.newChatId());
             form.append('conversation', this.conversationId);
             if (!fromAction) {
@@ -1004,6 +1008,9 @@
             var wrap = this.replaceThinking(content, null, this.getAssistantBlocks(job.result));
             if (job.result && job.result.plan) this.renderPlan(wrap, job.result.plan);
             this.renderQuota(wrap, job.quota || (job.result && job.result.quota));
+            // Кнопка повторяет вопрос: с планом (двойная запись) и с вложениями (без файлов) — только строка.
+            var resend = !(job.result && job.result.plan) && !(job.attachments && job.attachments.length);
+            this.renderContextReset(wrap, job.result && job.result.context_reset, job.message, resend);
             if (job.id) this.rendered[job.id] = this.answered[job.id] = true;
         },
 
@@ -1393,6 +1400,7 @@
                     null, this.getAssistantBlocks(job.result));
                 if (job.result && job.result.plan) this.renderPlan(wrap, job.result.plan);
                 this.renderQuota(wrap, job.quota || (job.result && job.result.quota));
+                this.renderContextReset(wrap, job.result && job.result.context_reset, job.message, false);
                 return;
             }
             if (job.status === 'error') {
@@ -1452,6 +1460,48 @@
             var line = document.createElement('div');
             line.className = 'ai-agent-quota text-muted';
             line.textContent = text;
+            wrap.appendChild(line);
+        },
+
+        // crm#6036 (python2node#1593): агент начал новый контекст диалога (новая тема или потолок).
+        contextResetText: function (r) {
+            var reason = r && typeof r === 'object' ? r.reason : '';
+            if (reason === 'topic') return 'Новая тема — начат новый контекст.';
+            if (reason === 'cap') return 'Диалог длинный — начат новый контекст, последние вопросы перенесены.';
+            return '';
+        },
+
+        keepButtons: null,
+
+        disableKeepContext: function () {
+            (this.keepButtons || []).forEach(function (b) { b.disabled = true; });
+            this.keepButtons = [];
+        },
+
+        // Строка под ответом. live — ответ пришёл сейчас: кнопка «Продолжить прежний» повторяет
+        // вопрос с keep_context; в восстановленной ленте — только строка.
+        renderContextReset: function (wrap, r, message, live) {
+            var text = this.contextResetText(r);
+            if (!wrap || !text) return;
+            var line = document.createElement('div');
+            line.className = 'ai-agent-quota ai-agent-context-reset text-muted';
+            var label = document.createElement('span');
+            label.textContent = text;
+            line.appendChild(label);
+            if (live && typeof message === 'string' && message.trim()) {
+                var self = this;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ai-agent-plan-btn ai-agent-keep-context';
+                btn.textContent = 'Продолжить прежний';
+                btn.addEventListener('click', function () {
+                    if (btn.disabled || self.sending) return;
+                    btn.disabled = true;
+                    self.send(message, { keepContext: true });
+                });
+                line.appendChild(btn);
+                this.keepButtons = (this.keepButtons || []).concat([btn]);
+            }
             wrap.appendChild(line);
         },
 

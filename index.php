@@ -13332,6 +13332,9 @@ function aiAgentSubmitRequest($com){
         # crm#5654: переключатель «Страж данных» — агент пропускает вопрос через стража базы.
         if($action === "" && isset($_POST["guard"]) && $_POST["guard"] === "1")
             $extra["guard"] = true;
+        # crm#6036 (python2node#1593): «Продолжить прежний» — вопрос в прежнюю сессию агента.
+        if($action === "" && isset($_POST["keep_context"]) && $_POST["keep_context"] === "1")
+            $extra["keep_context"] = true;
         $context = aiAgentScreenContext(isset($_POST["context"]) ? (string)$_POST["context"] : "");
         $response = callIntegramAgent($z, $message, $attachments, $payment, $jobId, $callbackUrl, $callbackSecret, $context, $extra);
         if(!empty($response["pending"])){
@@ -13487,6 +13490,9 @@ function handleAiAgentCallback($db){
     $quota = aiAgentQuotaClean(isset($data["quota"]) ? $data["quota"] : null);
     if($quota)
         $result["quota"] = $quota;
+    # crm#6036 (python2node#1593): агент начал новый контекст диалога — reason topic|cap; текст строки — в чате.
+    if(isset($data["context_reset"]["reason"]) && in_array($data["context_reset"]["reason"], array("topic", "cap"), true))
+        $result["context_reset"] = array("reason" => $data["context_reset"]["reason"]);
     aiAgentJobUpdate($store, $jobId, array(
         "status" => "done",
         "result" => $result,
