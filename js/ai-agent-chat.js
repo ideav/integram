@@ -984,6 +984,11 @@
             if (job.id && this.answered[job.id]) return;
             if (fromPoll && job.id !== this.pollJobId) return;
             this.activeJobId = job.id;
+            // crm#6067: «Остановить» нажали, пока сервер ещё не вернул id задачи.
+            if (this.stopPending && job.id && (job.status === 'queued' || job.status === 'processing')) {
+                this.stopPending = false;
+                this.stopJob();
+            }
 
             if (job.status === 'done') {
                 this.finalizeAnswer(job);
@@ -1021,6 +1026,59 @@
             this.updateWaiting();
         },
 
+        // --- crm#6067: «Остановить» ---
+        //
+        // Сервер завершает задачу ошибкой «Остановлено пользователем» и просит агента бросить
+        // работу; ответ — задача, рисуем её как любую завершённую. 409 — агент уже пишет план
+        // в базу: ждём его ответ дальше.
+        stopJob: function () {
+            if (!this.sending || this.stopInFlight) return;
+            var bubble = this.currentBubble;
+            var btn = bubble && bubble.stopBtn;
+            if (btn) btn.disabled = true;
+            var jobId = this.activeJobId;
+            if (!jobId) {
+                this.stopPending = true;
+                return;
+            }
+            this.stopInFlight = true;
+            this.setStatus('Останавливаю ИИ-агента…');
+            var self = this;
+            var cid = this.conversationId;
+            var form = new FormData();
+            form.append('_xsrf', this.getXsrfToken());
+            form.append('action', 'stop');
+            form.append('job', jobId);
+            if (cid) form.append('conversation', cid);
+            // text — агент занят записью (кнопка остаётся выключенной), пусто — сбой, можно повторить.
+            var fail = function (text) {
+                self.stopInFlight = false;
+                if (self.conversationId !== cid || self.activeJobId !== jobId) return;
+                if (text) self.progressText = text;
+                else if (btn) btn.disabled = false;
+                self.setStatus(text || 'Не удалось остановить ИИ-агента. Попробуйте ещё раз.');
+            };
+            fetch(this.getAgentUrl(), {
+                method: 'POST',
+                body: form,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (response) {
+                return response.json().catch(function () { return null; }).then(function (data) {
+                    return { status: response.status, ok: response.ok, data: data };
+                });
+            }).then(function (result) {
+                var job = result.data && result.data.job;
+                if (result.status === 409)
+                    return fail(self.getErrorText(result.data) || 'ИИ-агент уже заканчивает ответ или записывает изменения в базу — дождитесь ответа.');
+                if (!result.ok || !job || job.id !== jobId || job.status === 'queued' || job.status === 'processing')
+                    return fail('');
+                self.stopInFlight = false;
+                if (self.conversationId !== cid) return;
+                self.routeJob(job, false);
+            }).catch(function () { fail(''); });
+        },
+
         // --- ожидание и индикатор «думает» ---
 
         beginWaiting: function (jobId) {
@@ -1037,6 +1095,8 @@
 
         endWaiting: function () {
             this.sending = false;
+            this.stopPending = false;
+            this.stopInFlight = false;
             if (this.sendBtn) this.sendBtn.disabled = false;
             if (this.attachBtn) this.attachBtn.disabled = false;
             this.stopTick();
@@ -1562,10 +1622,20 @@
             label.textContent = this.waitMessage(0);
             body.appendChild(label);
 
+            // crm#6067: агент думает долго — пользователь может его остановить.
+            var self = this;
+            var stop = document.createElement('button');
+            stop.type = 'button';
+            stop.className = 'ai-agent-stop';
+            stop.textContent = 'Остановить';
+            stop.title = 'Остановить ИИ-агента';
+            stop.addEventListener('click', function () { self.stopJob(); });
+            body.appendChild(stop);
+
             wrap.appendChild(body);
             this.messages.appendChild(wrap);
             this.scrollToBottom();
-            return { el: wrap, label: label };
+            return { el: wrap, label: label, stopBtn: stop };
         },
 
         // Заменяет «думает»-пузырь готовым ответом (или создаёт новое сообщение) и

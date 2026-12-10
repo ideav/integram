@@ -694,6 +694,24 @@ body.ai-agent-resizing iframe {
     line-height: 1.35;
 }
 
+/* crm#6067: «Остановить» в пузыре «думает» — справа от подписи. */
+.ai-agent-stop {
+    margin-left: auto;
+    flex: 0 0 auto;
+    padding: 0.2rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.ai-agent-stop:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 @keyframes aiAgentTyping {
     0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
     40% { transform: translateY(-3px); opacity: 0.9; }

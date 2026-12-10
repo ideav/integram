@@ -13274,6 +13274,11 @@ function aiAgentSubmitRequest($com){
         api_dump(json_encode(array("ok" => true, "deleted" => $deleted), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "ai-agent.json");
         return;
     }
+    # crm#6067: кнопка «Остановить» — задача, которую ИИ-агент ещё не закончил. Оплата не нужна.
+    if(isset($_POST["action"]) && (string)$_POST["action"] === "stop"){
+        aiAgentStopRequest($z);
+        return;
+    }
 
     # python2node#846: кнопки плана агента — «Применить» (apply), «Отменить» план (cancel) и
     # «Отменить» выполненное (undo). Это не вопрос агенту, а действие над его планом: агент
@@ -13317,17 +13322,21 @@ function aiAgentSubmitRequest($com){
     $callbackSecret = aiAgentJobId();
     $callbackUrl = aiAgentCallbackUrl($z);
 
+    # crm#5118: галка «Применить автоматически» — агент исполняет план без подтверждения
+    # (python2node#869). Только для вопроса. В задаче она нужна «Остановить» (crm#6067).
+    $autoApply = $action === "" && isset($_POST["auto_apply"]) && $_POST["auto_apply"] === "1";
     try {
-        aiAgentJobUpdate($z, $jobId, array("status" => "processing", "callbackSecret" => $callbackSecret));
+        $changes = array("status" => "processing", "callbackSecret" => $callbackSecret);
+        if($autoApply)
+            $changes["autoApply"] = true;
+        aiAgentJobUpdate($z, $jobId, $changes);
         # Синхронный агент (вариант A) отвечает сразу content -> задача done.
         # Асинхронный (вариант B1) отвечает 202 {status:queued} -> задача остаётся
         # processing, результат придёт в callback; клиентский опрос это поддерживает.
         $extra = $action !== "" ? array("action" => $action, "plan_id" => $planId) : array();
         if($conversation !== "")
             $extra["conversation_id"] = $conversation;
-        # crm#5118: галка «Применить автоматически» — агент исполняет план без подтверждения
-        # (python2node#869). Только для вопроса; галку CRM не хранит.
-        if($action === "" && isset($_POST["auto_apply"]) && $_POST["auto_apply"] === "1")
+        if($autoApply)
             $extra["auto_apply"] = true;
         # crm#5654: переключатель «Страж данных» — агент пропускает вопрос через стража базы.
         if($action === "" && isset($_POST["guard"]) && $_POST["guard"] === "1")
@@ -13356,6 +13365,28 @@ function aiAgentSubmitRequest($com){
 
     if(!$job)
         $job = aiAgentJobGet($z, $jobId);
+    api_dump(json_encode(array("job" => aiAgentJobPublic($job)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "ai-agent.json");
+}
+# POST /{db}/ai/agent action=stop job=ID — остановить свою задачу (crm#6067). Агенту уходит
+# {action: stop}: вопрос снимается с очереди, процесс агента убивается (python2node#1616). Задача
+# в CRM завершается ошибкой «Остановлено пользователем»; поздний ответ агента её уже не перепишет
+# (callback по завершённой задаче игнорируется).
+# Агент занят тем, что не прерывается (пишет план, своя модель, отдаёт ответ), — 409, ответ придёт
+# обычным путём. Агент не ответил — задача закрывается, только если без автоприменения: иначе агент
+# мог записать план в базу, а отчёт о нём был бы отброшен, — тогда 502, остановку можно повторить.
+function aiAgentStopRequest($db){
+    $jobId = isset($_POST["job"]) ? preg_replace('/[^a-f0-9]/i', '', (string)$_POST["job"]) : "";
+    $job = $jobId !== "" ? aiAgentJobGet($db, $jobId) : null;
+    if(!$job || !aiAgentJobIsOf($job, aiAgentCurrentUser()))
+        aiAgentError(t9n("[RU]Задача ИИ-агента не найдена[EN]AI agent job not found"), 404);
+    if(in_array(isset($job["status"]) ? $job["status"] : "", array("queued", "processing"), true)){
+        $agent = callIntegramAgentStop($db, $jobId);
+        if($agent === "busy")
+            aiAgentError(t9n("[RU]ИИ-агент уже заканчивает ответ или записывает изменения в базу — дождитесь ответа[EN]The AI agent is already finishing the answer or writing changes to the database — wait for the answer"), 409);
+        if($agent === "" && !empty($job["autoApply"]))
+            aiAgentError(t9n("[RU]Не удалось связаться с ИИ-агентом, чтобы остановить его. Попробуйте ещё раз[EN]Could not reach the AI agent to stop it. Try again"), 502);
+        $job = aiAgentJobStop($db, $jobId);
+    }
     api_dump(json_encode(array("job" => aiAgentJobPublic($job)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "ai-agent.json");
 }
 # GET /{db}/ai/agent?job=ID  — статус/результат конкретной задачи.
@@ -14064,6 +14095,28 @@ function callIntegramAgent($db, $message, $attachments, $payment, $jobId="", $ca
         "payment" => $paymentInfo
     );
 }
+# crm#6067: «Остановить» — агенту {action: stop, job_id, db, user}. -> stopped | not_found | busy;
+# "" — агент не настроен или не ответил (задачу в CRM всё равно останавливаем).
+function callIntegramAgentStop($db, $jobId){
+    $endpoint = aiConfigValue(array("INTEGRAM_AGENT_ENDPOINT", "AI_AGENT_ENDPOINT"));
+    if($endpoint === "")
+        return "";
+    $headers = array("Content-Type: application/json; charset=UTF-8", "Accept: application/json", "User-Agent: Integram AI Agent");
+    $token = aiConfigValue(array("INTEGRAM_AGENT_TOKEN", "AI_AGENT_TOKEN"));
+    if($token !== "")
+        $headers[] = "Authorization: Bearer ".$token;
+    # user — как в callIntegramAgent: агент сверяет его с автором задачи.
+    $request = array("action" => "stop", "job_id" => $jobId, "db" => $db,
+        "user" => isset($GLOBALS["GLOBAL_VARS"]["user"]) ? (string)$GLOBALS["GLOBAL_VARS"]["user"] : "");
+    try {
+        validateAiProviderEndpoint($endpoint);
+        $decoded = json_decode(aiChatPostJson($endpoint, $request, $headers, 10), true);
+    } catch(Exception $e) {
+        return "";
+    }
+    $status = (is_array($decoded) && isset($decoded["status"])) ? (string)$decoded["status"] : "";
+    return in_array($status, array("stopped", "not_found", "busy"), true) ? $status : "";
+}
 # ============================================================
 # Issue #3410: серверное хранилище задач ИИ-агента.
 #
@@ -14263,6 +14316,10 @@ function aiAgentJobUpdate($db, $id, $changes){
         $job = aiAgentJobsFind($jobs, $id);
         if(!$job)
             return array($jobs, null);
+        # crm#6067: остановленная пользователем задача окончательна — поздняя запись (ответ на
+        # отправку пришёл после «Остановить») её статус не меняет.
+        if(!empty($job["stopped"]) && is_array($changes) && array_key_exists("status", $changes))
+            return array($jobs, $job);
         $job = aiAgentJobsApplyChanges($job, $changes, $now);
         $jobs = aiAgentJobsReplace($jobs, $id, $job);
         return array($jobs, $job);
@@ -14273,6 +14330,25 @@ function aiAgentJobUpdate($db, $id, $changes){
         && (array_key_exists("status", $changes) || array_key_exists("result", $changes) || array_key_exists("error", $changes)))
         aiAgentChatSaveTurn($db, $job);
     return $job;
+}
+# crm#6067: задача ещё в работе — завершается ошибкой «Остановлено пользователем»; готовую
+# (ответ успел прийти) не трогаем. Возвращает задачу после изменения.
+function aiAgentJobStop($db, $id){
+    $now = time();
+    $changes = array("status" => "error", "error" => t9n("[RU]Остановлено пользователем[EN]Stopped by the user"),
+        "progress" => null, "stopped" => true);
+    $stopped = false;
+    $job = aiAgentJobsMutate($db, function($jobs) use ($id, $changes, $now, &$stopped){
+        $job = aiAgentJobsFind($jobs, $id);
+        if(!$job || !in_array(isset($job["status"]) ? $job["status"] : "", array("queued", "processing"), true))
+            return array($jobs, $job);
+        $job = aiAgentJobsApplyChanges($job, $changes, $now);
+        $stopped = true;
+        return array(aiAgentJobsReplace($jobs, $id, $job), $job);
+    });
+    if($stopped && is_array($job) && !empty($job["conversation"]))
+        aiAgentChatSaveTurn($db, $job);
+    return $job ? $job : aiAgentJobGet($db, $id);
 }
 function aiAgentJobGet($db, $id){
     return aiAgentJobsFind(aiAgentJobsLoadRaw($db), $id);
