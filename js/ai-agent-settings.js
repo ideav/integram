@@ -1,8 +1,8 @@
 // Issue #5498: шестерёнка ИИ-чата — какая модель отвечает: наш агент или свой LLM-прокси базы.
-// Настройка — строки таблицы «Настройка» (269) с «Тип» (271) = AI_LLM_*, значение — главное
-// значение строки. Читает её сервис агента (python2node agent-chat, custom_llm.py) токеном
-// пользователя; окно получает от GET /{db}/ai/agent/settings только «ключ задан / нет» и id строк,
-// а пишет штатными _m_set/_m_new/_m_del — право записи в 269 проверяет ядро.
+// Ключ модели (crm#6080) хранит сервер CRM вне «Настройки»: окно шлёт его POST /{db}/ai/agent/secret
+// (право — запись в 269), и CRM передаёт его агенту с каждым вопросом — модель работает для любой роли.
+// Провайдер, адрес и модель — ещё и строки «Настройки» (269) с «Тип» (271) = AI_LLM_* для показа;
+// их окно пишет штатными _m_set/_m_new/_m_del. Ключ наружу не приходит: только «задан / нет».
 (function (root, factory) {
     var core = factory();
     if (typeof module !== 'undefined' && module.exports) module.exports = core;
@@ -24,6 +24,9 @@
           model: 'gpt-4o-mini', link: 'https://proxyapi.ru/' },
         { id: 'deepseek', name: 'DeepSeek', url: 'https://api.deepseek.com/v1',
           model: 'deepseek-chat', link: 'https://platform.deepseek.com/api_keys' },
+        // Протокол Anthropic (/v1/messages) — агент выбирает его по провайдеру anthropic (crm#6080).
+        { id: 'anthropic', name: 'Anthropic (Claude)', url: 'https://api.anthropic.com',
+          model: 'claude-sonnet-5-5', link: 'https://console.anthropic.com/settings/keys' },
         { id: 'custom', name: 'Другой (свой адрес)', url: '', model: '', link: '' }
     ];
 
@@ -34,10 +37,11 @@
 
     function trim(v) { return v === undefined || v === null ? '' : String(v).trim(); }
 
-    // Что записать в «Настройку». state — ответ GET settings ({ids, hasToken}), form — окно
-    // ({mode, provider, url, model, token}). Возвращает {error} или {ops: [{path, fields}]}.
-    // «Наш токен» удаляет строки AI_LLM_* целиком: ключ чужого прокси в базе не остаётся.
-    // Пустой ключ при уже заданном — «не менять» (ключ во фронт не приходит).
+    // Что сохранить. state — ответ GET settings ({ids, hasToken}), form — окно
+    // ({mode, provider, url, model, token}). Возвращает {error} или {secret, ops: [{path, fields}]}:
+    // secret — тело POST /ai/agent/secret, ops — строки «Настройки» без ключа. Строка ключа в 269,
+    // если осталась, удаляется (crm#6080). «Наш агент» удаляет секрет и строки AI_LLM_* целиком.
+    // Пустой ключ при уже заданном — «не менять»: в secret нет token (ключ во фронт не приходит).
     function planSave(state, form) {
         var ids = (state && state.ids) || {};
         var ops = [];
@@ -52,18 +56,20 @@
         };
         if (!form || form.mode !== 'custom') {
             Object.keys(KEYS).forEach(function (k) { del(KEYS[k]); });
-            return { ops: ops };
+            return { secret: { token: '' }, ops: ops };
         }
         var url = trim(form.url).replace(/\/+$/, '');
         var token = trim(form.token);
         if (!/^https:\/\/[^\s\/@]+(\/\S*)?$/i.test(url)) return { error: 'Адрес прокси — https://…' };
         if (/\s/.test(token)) return { error: 'В ключе не должно быть пробелов' };
         if (!token && !(state && state.hasToken)) return { error: 'Укажите ключ прокси' };
-        put(KEYS.provider, trim(form.provider));
+        var secret = { provider: trim(form.provider), url: url, model: trim(form.model) };
+        if (token) secret.token = token;
+        put(KEYS.provider, secret.provider);
         put(KEYS.url, url);
-        put(KEYS.model, trim(form.model));
-        if (token) put(KEYS.token, token);
-        return { ops: ops };
+        put(KEYS.model, secret.model);
+        del(KEYS.token);
+        return { secret: secret, ops: ops };
     }
 
     function field(req, value) { var f = {}; f['t' + req] = value; return f; }
@@ -95,6 +101,20 @@
     function load(chat) {
         return fetch(dbPath(chat, 'ai/agent/settings?JSON=1'), { credentials: 'same-origin' })
             .then(function (r) { return r.json(); });
+    }
+
+    // Ключ — в хранилище CRM (crm#6080). Отказ — Error с текстом сервера, в 269 тогда ничего не пишется.
+    function saveSecret(chat, secret) {
+        var fd = new FormData();
+        fd.append('_xsrf', chat.getXsrfToken());
+        Object.keys(secret).forEach(function (k) { fd.append(k, secret[k]); });
+        return fetch(dbPath(chat, 'ai/agent/secret?JSON=1'), { method: 'POST', credentials: 'same-origin', body: fd })
+            .then(function (r) {
+                return r.text().then(function (text) {
+                    var err = responseError(r.status, text);
+                    if (err) throw new Error(err);
+                });
+            });
     }
 
     function runOps(chat, ops) {
@@ -156,7 +176,7 @@
             'Работает с данными базы: читает таблицы, готовит и применяет изменения.'));
         box.appendChild(custom.label);
         box.appendChild(chat.el('div', 'ai-agent-settings-note',
-            'OpenAI-совместимый адрес и ключ. Модель работает с базой с вашими правами: читает таблицы и готовит изменения планом. Прочитанные данные уходят провайдеру модели.'));
+            'Адрес и ключ OpenAI-совместимого прокси или Anthropic. Модель отвечает всем пользователям базы и работает с базой с правами того, кто спрашивает: читает таблицы и готовит изменения планом. Прочитанные данные уходят провайдеру модели. Ключ хранится на сервере и никому не показывается.'));
 
         var fields = chat.el('div', 'ai-agent-settings-fields');
         var select = chat.el('select', 'ai-agent-settings-input');
@@ -205,7 +225,7 @@
             if (plan.error) { status.textContent = plan.error; return; }
             save.disabled = true;
             status.textContent = 'Сохраняем…';
-            runOps(chat, plan.ops).then(function () { return load(chat); }).then(function (fresh) {
+            saveSecret(chat, plan.secret).then(function () { return runOps(chat, plan.ops); }).then(function () { return load(chat); }).then(function (fresh) {
                 render(chat, box, fresh);
                 box.querySelector('.ai-agent-settings-status').textContent = 'Сохранено';
             }).catch(function (e) {
@@ -218,6 +238,7 @@
     }
 
     // Открыть/закрыть окно под шапкой чата; box — узел, который создаёт ai-agent-chat.js.
+    // Ответ — открыто ли окно теперь.
     function toggle(chat, box) {
         if (!box.hidden) { box.hidden = true; return false; }
         box.hidden = false;

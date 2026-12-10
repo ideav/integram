@@ -234,6 +234,8 @@ require_once __DIR__."/include/custom_domain.php";
 Cd_route();
 # Страж данных ИИ-чата из ЛК (#5654): оплата с баланса и настройка на сервисе агента.
 require_once __DIR__."/include/ai_guard_lk.php";
+# Ключ своей модели ИИ базы вне «Настройки» (crm#6080).
+require_once __DIR__."/include/ai_secrets.php";
 
 $com = explode("?", strtolower($_SERVER["REQUEST_URI"]));
 $com = explode("/", $com[0]);
@@ -13087,6 +13089,8 @@ function handleAiAgentRequest($com){
     $method = isset($_SERVER["REQUEST_METHOD"]) ? strtoupper((string)$_SERVER["REQUEST_METHOD"]) : "GET";
     if((isset($com[4]) ? $com[4] : "") === "settings")
         return aiAgentSettingsRequest();
+    if((isset($com[4]) ? $com[4] : "") === "secret")
+        return aiAgentSecretRequest($method);
     if((isset($com[4]) ? $com[4] : "") === "guard")
         return aiAgentGuardRequest();
     if($method === "GET")
@@ -13130,9 +13134,80 @@ function aiAgentSettingsRequest(){
     $grant = Grant_1level(269);   # доступ роли к таблице «Настройка»: READ | WRITE | FALSE
     $canRead = $grant === "READ" || $grant === "WRITE";
     $out = array("canRead" => $canRead, "canEdit" => $grant === "WRITE");
-    if($canRead)
+    if($canRead){
         $out = array_merge($out, aiAgentSettingsFromRows(aiAgentSettingRows()));
+        # crm#6080: ключ — в хранилище CRM; оттуда же адрес и модель, если их нет в 269.
+        $secret = function_exists("aiSecretRead") ? aiSecretRead($GLOBALS["z"]) : null;
+        if($secret){
+            # Модель отвечает по хранилищу — окно показывает его, а не строки 269 (их могли поправить отдельно).
+            foreach(array("provider", "url", "model") as $k)
+                $out[$k] = $secret[$k];
+            $out["hasToken"] = true;
+        }
+        $out["mode"] = ($out["url"] !== "" && $out["hasToken"]) ? "custom" : "ours";
+    }
     api_dump(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "ai-agent-settings.json");
+}
+# crm#6080: POST /{db}/ai/agent/secret {provider, url, model, token} — ключ своей модели базы в хранилище
+# CRM (include/ai_secrets.php), не в «Настройку». Право — WRITE на 269, как у окна шестерёнки.
+# Поля token нет — ключ прежний (модель, провайдер, путь); сменить хост адреса без нового ключа нельзя:
+# иначе сотрудник с записью в 269 увёл бы чужой ключ на свой сервер. До переноса (scripts/ai-secrets-
+# migrate-6080.php) прежний ключ берётся из строки AI_LLM_TOKEN «Настройки». token="" — секрет удалён.
+# Ответ — только {ok, hasToken}: ключ наружу не отдаётся никогда.
+function aiAgentSecretRequest($method){
+    global $z;
+    if($method !== "POST")
+        aiAgentError(t9n("[RU]Ключ модели принимается только POST[EN]The model key is accepted via POST only"), 405);
+    check(); # XSRF
+    aiAgentRequireUser();
+    if(Grant_1level(269) !== "WRITE")
+        aiAgentError(t9n("[RU]Нет права записи в таблицу «Настройка» — подключить модель может сотрудник с этим правом[EN]No write access to the Settings table"), 403);
+    $post = function($k){ return isset($_POST[$k]) && is_scalar($_POST[$k]) ? trim((string)$_POST[$k]) : ""; };
+    if(isset($_POST["token"]) && $post("token") === ""){
+        if(!aiSecretWrite($z, null))
+            aiAgentError(t9n("[RU]Не удалось удалить ключ модели[EN]Failed to delete the model key"), 500);
+        api_dump(json_encode(array("ok" => true, "hasToken" => false)), "ai-agent-secret.json");
+        return;
+    }
+    $s = array("provider" => aiSecretProvider($post("provider")), "url" => rtrim($post("url"), "/"),
+        "model" => $post("model"), "token" => $post("token"));
+    if(!isset($_POST["token"])){
+        $old = aiSecretRead($z);
+        if(!$old){
+            $legacy = array("provider" => "", "url" => "", "token" => "");
+            foreach(aiAgentSettingRows() as $row){
+                $f = aiAgentSettingKeys();
+                $f = isset($f[(string)$row["k"]]) ? $f[(string)$row["k"]] : "";
+                if(isset($legacy[$f]) && $legacy[$f] === "")
+                    $legacy[$f] = trim((string)$row["val"]);
+            }
+            $legacy["provider"] = (string)aiSecretProvider($legacy["provider"]);
+            $legacy["url"] = rtrim($legacy["url"], "/");
+            $old = $legacy["token"] !== "" ? $legacy : null;
+        }
+        if(!$old)
+            aiAgentError(t9n("[RU]Укажите ключ модели[EN]Enter the model key"), 400);
+        $host = function($u){ return strtolower((string)parse_url((string)$u, PHP_URL_HOST)); };
+        if($host($old["url"]) !== $host($s["url"]))
+            aiAgentError(t9n("[RU]Адрес модели изменён — введите ключ заново[EN]The model address changed — enter the key again"), 400);
+        $s["token"] = $old["token"];
+    }
+    $bad = $s["provider"] === null ? "provider" : aiSecretInvalid($s);
+    $texts = array(
+        "url" => t9n("[RU]Адрес модели — https://…[EN]The model address must be https://…"),
+        "token" => t9n("[RU]Ключ пуст или содержит пробелы и недопустимые символы[EN]The key is empty or contains spaces or invalid characters"),
+        "provider" => t9n("[RU]Недопустимое имя провайдера[EN]Invalid provider name"),
+        "model" => t9n("[RU]Недопустимое имя модели[EN]Invalid model name"));
+    if($bad !== "")
+        aiAgentError($texts[$bad], 400);
+    try {   # не локальный и не приватный адрес; имя хоста ещё раз проверяет агент (публичные адреса)
+        validateAiProviderEndpoint($s["url"]);
+    } catch(Exception $e){
+        aiAgentError($e->getMessage(), 400);
+    }
+    if(!aiSecretWrite($z, $s))
+        aiAgentError(t9n("[RU]Не удалось сохранить ключ модели на сервере[EN]Failed to save the model key on the server"), 500);
+    api_dump(json_encode(array("ok" => true, "hasToken" => true)), "ai-agent-secret.json");
 }
 # crm#5654: страж чувствительных данных ИИ-чата. Настраивается на сервисе агента (python2node
 # agent-chat, settings/<база>.json); чат показывает переключатель «Страж данных», только если у базы
@@ -14026,6 +14101,14 @@ function callIntegramAgent($db, $message, $attachments, $payment, $jobId="", $ca
             if(openssl_sign($jwt, $signature, $coreKey, OPENSSL_ALGO_SHA256))
                 $request["core_token"] = $jwt.".".$b64($signature);
         }
+    }
+    # crm#6080: ключ своей модели базы из хранилища CRM — агенту полем llm (сервер-сервер, Bearer агента).
+    # Агент берёт его раньше «Настройки», поэтому модель базы отвечает любой роли. Действию над
+    # планом модель не нужна — ключ с ним не уходит.
+    if(!isset($extra["action"]) && function_exists("aiSecretRead")){
+        $secret = aiSecretRead($db);
+        if($secret)
+            $request["llm"] = $secret;
     }
     # python2node#1242: в «Настройке» задан адрес своей модели (crm#5498). Агент читает её правами
     # пользователя и без доступа к 269 её не увидит — флаг даёт ему сказать, что модель не

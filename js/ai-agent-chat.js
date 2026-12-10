@@ -1348,9 +1348,14 @@
             };
             if (window.AiAgentSettings) return run();
             var s = document.createElement('script');
-            s.src = '/js/ai-agent-settings.js?v=1251';
+            s.src = '/js/ai-agent-settings.js?v=6080';
             s.onload = run;
             document.head.appendChild(s);
+        },
+
+        // crm#6080: кнопка агента open_llm_settings — открыть окно модели (уже открытое не закрывать).
+        openSettings: function () {
+            if (this.settingsEl && this.settingsEl.hidden) this.toggleSettings();
         },
 
         closeChats: function () {
@@ -1797,7 +1802,13 @@
                 var message = self.blockText(it.message, 1000).trim();
                 var href = self.dbHref(it.href);
                 if (!label) return;
-                if (message) {
+                if (it.action === 'open_llm_settings') {
+                    // crm#6080: окно ввода ключа своей модели — ключ не идёт через диалог.
+                    var open = self.el('button', 'ai-chat-action', label);
+                    open.setAttribute('type', 'button');
+                    open.addEventListener('click', function () { self.openSettings(); });
+                    wrap.appendChild(open);
+                } else if (message) {
                     var btn = self.el('button', 'ai-chat-action', label);
                     btn.setAttribute('type', 'button');
                     btn.addEventListener('click', function () {
